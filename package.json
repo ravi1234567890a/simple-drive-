@@ -1,0 +1,23 @@
+{
+  "name": "speeder-roads",
+  "version": "1.0.0",
+  "description": "Endless hover-bike rides across procedurally generated planets (browser / Chromebook).",
+  "scripts": {
+    "build": "node tools/embed-assets.mjs && esbuild src/main.js --bundle --minify --format=iife --target=es2020 --outfile=game.js",
+    "dev": "node tools/embed-assets.mjs && esbuild src/main.js --bundle --format=iife --target=es2020 --sourcemap --outfile=game.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ravi1234567890a/simple-drive-.git"
+  },
+  "author": "",
+  "bugs": {
+    "url": "https://github.com/ravi1234567890a/simple-drive-/issues"
+  },
+  "homepage": "https://github.com/ravi1234567890a/simple-drive-#readme",
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0"
+  },
+  "private": true
+}
