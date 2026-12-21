@@ -1,8 +1,11 @@
 // The hover lane: an endless, seeded, non-branching path generated ahead of the rider.
-import { Simplex2, clamp, smoothstep } from './noise.js';
+import { Simplex2, clamp, smoothstep, mulberry32 } from './noise.js';
 
-export const ROAD_HALF = 5.2;        // half width of the packed lane
+export const ROAD_HALF = 6.6;        // half width: two hover lanes
+export const LANE = 3.2;             // lane centre offset from the middle
 export const SHOULDER = 2.6;         // dithered fade on each side
+export const MAXWIDE = 64;           // extra flat ground around towns
+export const TOWN_LEN = 110;         // points (440 m)
 export const CORE = ROAD_HALF + SHOULDER + 1.8; // terrain is perfectly flat inside this
 export const BLEND = 40;             // then blends back to natural terrain
 export const DS = 4;                 // metres between path points
@@ -18,6 +21,10 @@ export class Road {
     this.y = new Float32Array(cap);
     this.hd = new Float32Array(cap);
     this.mark = new Int32Array(cap);
+    this.wide = new Float32Array(cap);
+    this.towns = [];
+    this.trng = mulberry32(seed * 7 + 3);
+    this.nextTown = 560;
     this.stamp = 1;
     this.count = 0;
     this.hf = hf;
@@ -40,12 +47,25 @@ export class Road {
     return 1.1 * Math.tanh(h * (0.35 + c * 0.9));
   }
 
+  townAt(i) {
+    for (const t of this.towns) if (i >= t.i0 && i <= t.i1) return t;
+    return null;
+  }
+
   extendTo(nTo) {
     nTo = Math.min(nTo, this.cap - 2);
     if (nTo <= this.count) return;
     const start = this.count;
     const H = this.hf.H;
     for (let i = start; i < nTo; i++) {
+      if (i === this.nextTown) {
+        this.towns.push({ id: this.towns.length, i0: i, i1: i + TOWN_LEN, port: this.trng() < 0.4, seed: Math.floor(this.trng() * 1e9) });
+        this.nextTown = i + TOWN_LEN + 650 + Math.floor(this.trng() * 450);
+      }
+      const tw = this.towns.length ? this.towns[this.towns.length - 1] : null;
+      let wd = 0;
+      if (tw && i >= tw.i0 && i <= tw.i1) wd = MAXWIDE * smoothstep(tw.i0, tw.i0 + 22, i) * smoothstep(tw.i1, tw.i1 - 22, i);
+      this.wide[i] = wd;
       const h = this.headingAt(i * DS);
       let x = 0, z = 0;
       if (i > 0) { x = this.x[i - 1] + Math.sin(h) * DS; z = this.z[i - 1] - Math.cos(h) * DS; }
@@ -55,7 +75,7 @@ export class Road {
       if (i === 0) y = T;
       else {
         const yp = this.y[i - 1];
-        y = yp + clamp((T - yp) * 0.11, -MAX_GRADE * DS, MAX_GRADE * DS);
+        y = yp + clamp((T - yp) * (wd > 1 ? 0.02 : 0.11), -MAX_GRADE * DS, MAX_GRADE * DS);
       }
       if (y < this.floor) y = this.floor;
       this.x[i] = x; this.z[i] = z; this.y[i] = y; this.hd[i] = h;
@@ -68,7 +88,7 @@ export class Road {
         if (this.x[i] < minx) minx = this.x[i]; if (this.x[i] > maxx) maxx = this.x[i];
         if (this.z[i] < minz) minz = this.z[i]; if (this.z[i] > maxz) maxz = this.z[i];
       }
-      const m = CORE + BLEND + 4;
+      const m = CORE + BLEND + MAXWIDE + 4;
       this.onExtend(minx - m, minz - m, maxx + m, maxz + m);
     }
   }
@@ -127,16 +147,19 @@ export class Road {
 
   _tmp = [];
   nearest(x, z) {
-    const segs = this.segmentsInRect(x - CELL, z - CELL, x + CELL, z + CELL, this._tmp);
+    const r = CELL * 2;
+    const segs = this.segmentsInRect(x - r, z - r, x + r, z + r, this._tmp);
     return this.nearestIn(x, z, segs);
   }
 
   // final ground height (natural terrain blended into the flattened lane)
   heightWith(x, z, H, near) {
-    if (near.i < 0 || near.d >= CORE + BLEND) return H;
+    if (near.i < 0) return H;
+    const core = CORE + this.wide[near.i] + (this.wide[near.i + 1] - this.wide[near.i]) * near.t;
+    if (near.d >= core + BLEND) return H;
     const ry = near.y - 0.15;
-    if (near.d <= CORE) return ry;
-    const t = smoothstep(CORE, CORE + BLEND, near.d);
+    if (near.d <= core) return ry;
+    const t = smoothstep(core, core + BLEND, near.d);
     return ry + (H - ry) * t;
   }
 

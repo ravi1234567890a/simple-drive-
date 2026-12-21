@@ -1,4 +1,4 @@
 node_modules/
-src/assets.js
+_src/
 *.map
 .DS_Store

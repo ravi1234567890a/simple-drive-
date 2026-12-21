@@ -11,8 +11,8 @@ const WEATHER = {
 };
 
 export class Weather {
-  constructor(scene, count) {
-    this.scene = scene; this.count = count; this.points = null; this.intensity = 1;
+  constructor(scene, count, sprites) {
+    this.scene = scene; this.count = count; this.points = null; this.intensity = 1; this.sprites = sprites;
   }
   setPlanet(p) {
     if (this.points) { this.scene.remove(this.points); this.points.geometry.dispose(); this.points.material.dispose(); }
@@ -27,7 +27,7 @@ export class Weather {
     geo.setAttribute('aRnd', new THREE.BufferAttribute(rnd, 1));
     const mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: w.additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-      uniforms: { uOff: { value: new THREE.Vector3() }, uBox: { value: w.box }, uSize: { value: w.size }, uColor: { value: new THREE.Color(w.color) }, uOpacity: { value: w.opacity }, uTime: { value: 0 }, uEmber: { value: w.embers ? 1 : 0 }, uGlow: { value: 1 }, uPx: { value: 1 } },
+      uniforms: { uMap: { value: p.weather === 'snow' ? this.sprites.snowflake1 : this.sprites.circle }, uOff: { value: new THREE.Vector3() }, uBox: { value: w.box }, uSize: { value: w.size }, uColor: { value: new THREE.Color(w.color) }, uOpacity: { value: w.opacity }, uTime: { value: 0 }, uEmber: { value: w.embers ? 1 : 0 }, uGlow: { value: 1 }, uPx: { value: 1 } },
       vertexShader: `
 uniform vec3 uOff; uniform float uBox; uniform float uSize; uniform float uTime; uniform float uPx;
 attribute float aRnd; varying float vR; varying float vFade;
@@ -40,11 +40,11 @@ void main(){
   gl_Position = projectionMatrix * mv;
 }`,
       fragmentShader: `
-uniform vec3 uColor; uniform float uOpacity; uniform float uEmber; uniform float uGlow;
+uniform vec3 uColor; uniform float uOpacity; uniform float uEmber; uniform float uGlow; uniform sampler2D uMap;
 varying float vR; varying float vFade;
 void main(){
-  float d = length( gl_PointCoord - 0.5 );
-  float a = smoothstep( 0.5, 0.15, d ) * uOpacity * vFade;
+  vec4 tx = texture2D( uMap, gl_PointCoord );
+  float a = tx.a * max( tx.r, 0.0 ) * uOpacity * vFade;
   vec3 c = uColor;
   if ( uEmber > 0.5 && vR > 0.93 ) { c = vec3( 2.2, 0.8, 0.2 ); a *= 1.4; }
   gl_FragColor = vec4( c * uGlow, a );
@@ -72,7 +72,7 @@ void main(){
 }
 
 export class Kick {
-  constructor(scene, tex, n = 260) {
+  constructor(scene, sprites, n = 260) {
     this.n = n; this.i = 0;
     this.origin = new THREE.Vector3();
     const geo = new THREE.BufferGeometry();
@@ -85,7 +85,7 @@ export class Kick {
     geo.setAttribute('aCol', new THREE.BufferAttribute(this.col, 3).setUsage(THREE.DynamicDrawUsage));
     this.mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
-      uniforms: { uPx: { value: 1 }, uLight: { value: 1 } },
+      uniforms: { uPx: { value: 1 }, uLight: { value: 1 }, uMap: { value: sprites.circle } },
       vertexShader: `
 attribute float aLife; attribute float aSize; attribute vec3 aCol; uniform float uPx;
 varying float vL; varying vec3 vC;
@@ -96,10 +96,10 @@ void main(){
   gl_Position = projectionMatrix * mv;
 }`,
       fragmentShader: `
-uniform float uLight; varying float vL; varying vec3 vC;
+uniform float uLight; uniform sampler2D uMap; varying float vL; varying vec3 vC;
 void main(){
-  float d = length( gl_PointCoord - 0.5 );
-  float a = smoothstep( 0.5, 0.0, d ) * clamp( vL, 0.0, 1.0 ) * 0.55;
+  vec4 tx = texture2D( uMap, gl_PointCoord );
+  float a = tx.a * tx.r * clamp( vL, 0.0, 1.0 ) * 0.5;
   gl_FragColor = vec4( vC * uLight, a );
 }`,
     });
@@ -110,6 +110,7 @@ void main(){
   }
   setColor(hex) { this.base = new THREE.Color(hex); }
   update(dt, v, world, day, pxRatio, planet) {
+    if (!this.base) return;
     // re-centre to keep float precision
     if (v.pos.distanceTo(this.origin) > 800) {
       const dx = this.origin.x - v.pos.x, dy = this.origin.y - v.pos.y, dz = this.origin.z - v.pos.z;
@@ -136,7 +137,7 @@ void main(){
       this.vel[i * 3 + 2] = -fz * back + Math.sin(v.yaw) * side * 2.5 + v.vel.z * 0.55;
       this.max[i] = 0.9 + Math.random() * 1.4;
       this.life[i] = 1;
-      this.size[i] = 0.6 + Math.random() * 0.8;
+      this.size[i] = 0.3 + Math.random() * 0.45;
       if (liquid === 'water') this.c.set('#e8f2f6');
       else if (liquid === 'lava') this.c.set('#ffb070').multiplyScalar(2);
       else if (liquid === 'ice') this.c.set('#eef6ff');
@@ -151,7 +152,7 @@ void main(){
       const drag = Math.exp(-dt * 1.6);
       this.vel[i * 3] *= drag; this.vel[i * 3 + 2] *= drag;
       this.pos[i * 3] += this.vel[i * 3] * dt; this.pos[i * 3 + 1] += this.vel[i * 3 + 1] * dt; this.pos[i * 3 + 2] += this.vel[i * 3 + 2] * dt;
-      this.size[i] += dt * 2.2;
+      this.size[i] += dt * 1.4;
     }
     const g = this.points.geometry.attributes;
     g.position.needsUpdate = true; g.aLife.needsUpdate = true; g.aSize.needsUpdate = true; g.aCol.needsUpdate = true;

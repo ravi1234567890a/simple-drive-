@@ -25,7 +25,7 @@ export class CameraRig {
     let dy = v.yaw - this.yawS;
     while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
     this.yawS += dy * Math.min(1, dt * (this.first ? 100 : 4.5));
-    const car = v.type === 'car';
+    const car = true;
     let fov = 60 + sf * 13 + (v.boosting ? 7 : 0);
     if (this.mode === 0 || this.mode === 1) {
       const low = this.mode === 1;

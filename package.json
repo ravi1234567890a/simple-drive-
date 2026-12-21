@@ -1,10 +1,9 @@
 {
   "name": "speeder-roads",
   "version": "1.0.0",
-  "description": "Endless hover-bike rides across procedurally generated planets (browser / Chromebook).",
+  "description": "Endless, cozy hover-speeder rides across procedurally generated planets (browser / Chromebook).",
   "scripts": {
-    "build": "node tools/embed-assets.mjs && esbuild src/main.js --bundle --minify --format=iife --target=es2020 --outfile=game.js",
-    "dev": "node tools/embed-assets.mjs && esbuild src/main.js --bundle --format=iife --target=es2020 --sourcemap --outfile=game.js"
+    "build": "node tools/build.mjs"
   },
   "repository": {
     "type": "git",

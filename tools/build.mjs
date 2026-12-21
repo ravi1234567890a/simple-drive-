@@ -1,0 +1,21 @@
+// Bundles src/ into game.js and writes assets-pack.js (data-URI copy of the assets used when
+// index.html is opened straight from disk, where browsers block fetch()).  Music is left as files.
+import { build } from 'esbuild';
+import { readdirSync, readFileSync, writeFileSync, statSync } from 'node:fs';
+import { join, extname } from 'node:path';
+
+const root = new URL('..', import.meta.url).pathname;
+await build({ entryPoints: [join(root, 'src/main.js')], bundle: true, minify: true, format: 'iife', target: 'es2020', outfile: join(root, 'game.js'), logLevel: 'warning' });
+
+const MIME = { '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.glb': 'model/gltf-binary', '.json': 'application/json' };
+const pack = {};
+(function walk(dir, rel) {
+  for (const f of readdirSync(dir)) {
+    const p = join(dir, f), r = rel ? `${rel}/${f}` : f;
+    if (statSync(p).isDirectory()) { if (f !== 'music') walk(p, r); continue; }
+    const mime = MIME[extname(f)];
+    if (mime) pack[r] = `data:${mime};base64,${readFileSync(p).toString('base64')}`;
+  }
+})(join(root, 'assets'), '');
+writeFileSync(join(root, 'assets-pack.js'), 'window.__ASSET_PACK=' + JSON.stringify(pack) + ';\n');
+console.log('game.js', (statSync(join(root, 'game.js')).size / 1024).toFixed(0), 'KB; assets-pack.js', (statSync(join(root, 'assets-pack.js')).size / 1048576).toFixed(1), 'MB,', Object.keys(pack).length, 'files');

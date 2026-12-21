@@ -1,45 +1,45 @@
-// Endless world: chunked terrain with distance LOD, the lane, scenery layers and colliders.
+// Endless world: chunked terrain with distance LOD, the lane, CC0-model scenery, towns and colliders.
 // Heavy work runs as small generator jobs inside a per-frame time budget (no hitches).
 import * as THREE from 'three';
 import { makeHeightFn } from './biomes.js';
-import { Road, ROAD_HALF, SHOULDER, CORE, BLEND, DS } from './road.js';
+import { Road, ROAD_HALF, SHOULDER, CORE, BLEND, DS, MAXWIDE } from './road.js';
 import { makeTerrainMaterial, makeRoadMaterial, makeLiquidMaterial } from './materials.js';
-import { makePropMaterials, makePropTypes } from './props.js';
+import { MaterialBank } from './assets.js';
 import { mulberry32, hash2, smoothstep } from './noise.js';
 
 const CS = 256;
 const SEGS = [64, 32, 16, 8];
 const BLOCK = 64;
 const WRAP = 4096;
+const HI_DIST = 230; // vegetation closer than this uses the full-detail model
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
 
 export class World {
-  constructor(scene, tex, planet, seed, opts) {
-    this.scene = scene; this.tex = tex; this.planet = planet; this.seed = seed; this.opts = opts;
+  constructor(scene, T, models, planet, seed, opts) {
+    this.scene = scene; this.T = T; this.models = models; this.planet = planet; this.seed = seed; this.opts = opts;
     this.hf = makeHeightFn(planet, seed);
     this.road = new Road(this.hf, planet, seed, opts.curviness);
     this.road.onExtend = (a, b, c, d) => this._dirtyRect(a, b, c, d);
     this.group = new THREE.Group();
     scene.add(this.group);
-    this.terrainMat = makeTerrainMaterial(planet, tex);
-    this.roadMat = makeRoadMaterial(planet, tex);
-    this.propMats = makePropMaterials(tex, planet);
-    this.propTypes = makePropTypes(planet, seed);
-    this.postMat = new THREE.MeshLambertMaterial({ color: planet.id === 'verdaan' ? 0x5a4a38 : 0x6a6866 });
+    this.bank = new MaterialBank();
+    this.terrainMat = makeTerrainMaterial(planet, T);
+    this.roadMat = makeRoadMaterial(planet, T, ROAD_HALF / (ROAD_HALF + SHOULDER));
+    this.glowMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(planet.marker).multiplyScalar(1.6), toneMapped: false });
+    this.postMat = new THREE.MeshLambertMaterial({ color: 0x5c5a58 });
     this.postGeo = new THREE.CylinderGeometry(0.09, 0.13, 1.7, 6).translate(0, 0.85, 0);
     this.lightGeo = new THREE.SphereGeometry(0.17, 8, 6).translate(0, 1.8, 0);
     this.chunks = new Map();
     this.blocks = new Map();
-    this.busy = 0;
-    this._segTmp = [];
+    this.towns = new Map();
+    this.onTown = null;
     if (planet.terrain.water) {
-      this.liquidMat = makeLiquidMaterial(planet, tex);
+      this.liquidMat = makeLiquidMaterial(planet, T);
       const size = 2 * opts.view + 600;
       this.liquid = new THREE.Mesh(new THREE.PlaneGeometry(size, size, 1, 1).rotateX(-Math.PI / 2), this.liquidMat);
       this.liquid.position.y = planet.terrain.level;
       this.liquid.frustumCulled = false;
-      this.liquid.receiveShadow = false;
       this.group.add(this.liquid);
     }
   }
@@ -48,10 +48,10 @@ export class World {
     this.scene.remove(this.group);
     this.group.traverse((o) => {
       if (o.isInstancedMesh) o.dispose();
-      if (o.geometry && o.geometry !== this.postGeo && o.geometry !== this.lightGeo && !o.userData.sharedGeo) o.geometry.dispose();
+      else if (o.isMesh && o.geometry && !o.userData.shared) o.geometry.dispose();
     });
-    for (const k in this.propMats) this.propMats[k].dispose();
-    this.terrainMat.dispose(); this.roadMat.dispose(); this.postMat.dispose();
+    this.bank.dispose(); this.terrainMat.dispose(); this.roadMat.dispose(); this.postMat.dispose(); this.glowMat.dispose();
+    this.postGeo.dispose(); this.lightGeo.dispose();
     if (this.liquidMat) this.liquidMat.dispose();
   }
 
@@ -79,51 +79,40 @@ export class World {
     if (this.road.count < need) this.road.extendTo(need + 400);
   }
 
-  // ---------------- per-frame ----------------
   update(px, pz, riderIdx, budgetMs, camX, camZ) {
     this.ensureRoad(riderIdx);
-    const view = this.opts.view;
+    const view = this.opts.view, o = this.opts;
     const c0x = Math.floor((px - view) / CS), c1x = Math.floor((px + view) / CS);
     const c0z = Math.floor((pz - view) / CS), c1z = Math.floor((pz + view) / CS);
     for (let cx = c0x; cx <= c1x; cx++) for (let cz = c0z; cz <= c1z; cz++) {
       const key = cx * 100003 + cz;
+      if (this.chunks.has(key)) continue;
       const ox = cx * CS, oz = cz * CS;
       const dx = Math.max(ox - px, 0, px - (ox + CS)), dz = Math.max(oz - pz, 0, pz - (oz + CS));
-      const d = Math.hypot(dx, dz);
-      if (d > view) continue;
-      let ch = this.chunks.get(key);
-      if (!ch) {
-        ch = { key, cx, cz, ox, oz, d, mesh: null, task: null, has: { lod: -1, far: false, mid: false, near: false }, want: {}, layers: {} };
-        this.chunks.set(key, ch);
-      }
+      if (Math.hypot(dx, dz) > view) continue;
+      this.chunks.set(key, { key, cx, cz, ox, oz, d: 0, mesh: null, task: null, has: { lod: -1, far: false, mid: false, near: false }, want: {}, layers: {} });
     }
-    const o = this.opts;
     for (const ch of this.chunks.values()) {
       const dx = Math.max(ch.ox - px, 0, px - (ch.ox + CS)), dz = Math.max(ch.oz - pz, 0, pz - (ch.oz + CS));
       ch.d = Math.hypot(dx, dz);
       if (ch.d > view + 200) { this._dropChunk(ch); continue; }
-      const lod = ch.d < o.lod0 ? 0 : ch.d < o.lod1 ? 1 : ch.d < o.lod2 ? 2 : 3;
-      ch.want.lod = lod;
+      ch.want.lod = ch.d < o.lod0 ? 0 : ch.d < o.lod1 ? 1 : ch.d < o.lod2 ? 2 : 3;
       ch.want.far = ch.d < view * 0.95;
       ch.want.mid = ch.d < o.props;
       ch.want.near = ch.d < o.detail;
-      // drop layers that are no longer wanted (hysteresis)
       if (ch.has.near && ch.d > o.detail + 80) this._dropLayer(ch, 'near');
       if (ch.has.mid && ch.d > o.props + 120) this._dropLayer(ch, 'mid');
+      // swap vegetation detail level
+      if (ch.has.mid && ch.layers.mid && ((ch.layers.mid.lo && ch.d < HI_DIST - 40) || (!ch.layers.mid.lo && ch.d > HI_DIST + 40))) this._dropLayer(ch, 'mid');
     }
     this._updateBlocks(riderIdx);
+    this._updateTowns(riderIdx);
     if (this.liquid) {
       const sx = Math.round(camX / 64) * 64, sz = Math.round(camZ / 64) * 64;
       this.liquid.position.x = sx; this.liquid.position.z = sz;
       this.liquidMat.uniforms.uOff.value.set(((sx % 2048) + 2048) % 2048, ((sz % 2048) + 2048) % 2048);
     }
     this._runJobs(budgetMs);
-  }
-
-  pendingCount() {
-    let n = 0;
-    for (const ch of this.chunks.values()) if (this._needs(ch)) n++;
-    return n;
   }
 
   _needs(ch) {
@@ -139,7 +128,6 @@ export class World {
     const t0 = performance.now();
     let guard = 0;
     while (performance.now() - t0 < budgetMs && guard++ < 400) {
-      // continue active task first
       if (this.active) {
         const r = this.active.task.next();
         if (r.done) { this.active.task = null; this.active = null; }
@@ -150,7 +138,7 @@ export class World {
         const need = this._needs(ch);
         if (!need) continue;
         let pr = ch.d;
-        if (need === 'terrain' && ch.has.lod === -1) pr -= 400; // holes first
+        if (need === 'terrain' && ch.has.lod === -1) pr -= 400;
         if (need === 'near') pr += 60;
         if (need === 'far') pr += 150;
         if (pr < bd) { bd = pr; best = ch; best._need = need; }
@@ -184,7 +172,7 @@ export class World {
   *_buildTerrain(ch, lod) {
     const segs = SEGS[lod], step = CS / segs, N = segs + 1, G = segs + 3;
     const road = this.road, H = this.hf.H, mask = this.hf.mask;
-    const m = CORE + BLEND + step * 2;
+    const m = CORE + BLEND + MAXWIDE + step * 2;
     const list = road.segmentsInRect(ch.ox - m, ch.oz - m, ch.ox + CS + m, ch.oz + CS + m, []);
     const hs = new Float32Array(G * G);
     const auxA = new Float32Array(N * N * 2);
@@ -220,7 +208,6 @@ export class World {
       aux[v * 2] = auxA[v * 2]; aux[v * 2 + 1] = auxA[v * 2 + 1];
     }
     yield;
-    // skirts around the border hide LOD cracks
     const idx = [];
     for (let j = 0; j < segs; j++) for (let i = 0; i < segs; i++) {
       const a = j * N + i, b = a + 1, c = a + N, d = c + 1;
@@ -263,99 +250,182 @@ export class World {
     ch.has.lod = lod;
   }
 
+  // instanced CC0 models for one scenery layer of a chunk
   *_buildLayer(ch, layer) {
     const road = this.road, H = this.hf.H, mask = this.hf.mask, pl = this.planet;
-    const types = this.propTypes.filter((t) => t.layer === layer);
-    const margin = 60;
+    const types = pl.props.filter((t) => t.layer === layer);
+    const margin = 60 + MAXWIDE;
     const list = road.segmentsInRect(ch.ox - margin, ch.oz - margin, ch.ox + CS + margin, ch.oz + CS + margin, []);
     const group = new THREE.Group();
     group.position.set(ch.ox, 0, ch.oz);
     const colliders = [];
     const area = (CS * CS) / 1e6;
     const water = pl.terrain.water ? pl.terrain.level : null;
-    const dens = this.opts.density;
+    const lo = layer === 'mid' && ch.d > HI_DIST;
     let work = 0;
-    for (const t of types) {
-      const rng = mulberry32(hash2(ch.cx, ch.cz, this.seed * 31 + t.idx * 7919 + layer.length));
-      const expected = t.density * area * (t.layer === 'near' ? dens : Math.min(1, dens + 0.25));
+    for (let ti = 0; ti < types.length; ti++) {
+      const t = types[ti];
+      const rng = mulberry32(hash2(ch.cx, ch.cz, this.seed * 31 + pl.props.indexOf(t) * 7919));
+      const dens = t.layer === 'near' ? this.opts.density : Math.min(1, this.opts.density + 0.25);
+      const expected = t.density * area * dens;
       let count = Math.floor(expected) + (rng() < expected % 1 ? 1 : 0);
-      const P = [];
+      const P = t.m.map(() => []);
       let gx = 0, gz = 0, gleft = 0;
       for (let k = 0; k < count; k++) {
         let x, z;
-        if (gleft > 0) { gleft--; x = gx + (rng() - 0.5) * 50; z = gz + (rng() - 0.5) * 50; }
+        if (gleft > 0) { gleft--; x = gx + (rng() - 0.5) * 60; z = gz + (rng() - 0.5) * 60; }
         else { x = ch.ox + rng() * CS; z = ch.oz + rng() * CS; if (t.groups) { gx = x; gz = z; gleft = 1 + Math.floor(rng() * t.groups); count += gleft; } }
+        const vi = Math.floor(rng() * t.m.length);
+        const yaw = rng() * Math.PI * 2, r1 = rng(), r2 = rng(), r3 = rng(), r4 = rng();
         if (x < ch.ox || x >= ch.ox + CS || z < ch.oz || z >= ch.oz + CS) continue;
-        if (t.accept && rng() > t.accept(mask(x, z))) continue;
+        if (t.accept && r1 > t.accept(mask(x, z))) continue;
         const nr = list.length ? road.nearestIn(x, z, list) : { d: 1e9, i: -1 };
-        let yaw = rng() * Math.PI * 2;
-        if (t.roadArch) {
-          if (nr.d < 30 && nr.i >= 0) { // span the lane so you ride underneath
-            x = road.x[nr.i]; z = road.z[nr.i]; yaw = Math.PI - road.hd[nr.i];
-            if (x < ch.ox || x >= ch.ox + CS || z < ch.oz || z >= ch.oz + CS) continue;
-          } else if (nr.d < 90) continue;
-        } else if (nr.d < t.clear) continue;
+        if (nr.d < t.clear) continue;
+        if (nr.i >= 0 && road.wide[nr.i] > 1 && nr.d < CORE + road.wide[nr.i] + 12) continue; // keep towns clear
         const h0 = H(x, z);
-        const near2 = t.roadArch && list.length ? road.nearestIn(x, z, list) : nr;
-        let y = near2.i >= 0 ? road.heightWith(x, z, h0, near2) : h0;
-        if (water !== null && y < water + 0.4 && !t.allowLava) continue;
-        if (t.maxSlope) {
-          const sl = Math.hypot(H(x + 3, z) - H(x - 3, z), H(x, z + 3) - H(x, z - 3)) / 6;
-          if (sl > t.maxSlope) continue;
+        const y = nr.i >= 0 ? road.heightWith(x, z, h0, nr) : h0;
+        if (water !== null && y < water + 0.4) continue;
+        if (t.flat) {
+          const sl = Math.hypot(H(x + 4, z) - H(x - 4, z), H(x, z + 4) - H(x, z - 4)) / 8;
+          if (sl > 0.18) continue;
         }
-        const s = t.scale[0] + (t.scale[1] - t.scale[0]) * Math.pow(rng(), 1.6);
-        let sy;
-        if (t.tree) sy = t.yScale[0] + (t.yScale[1] - t.yScale[0]) * rng();
-        else if (t.yScale) sy = s * (t.yScale[0] + (t.yScale[1] - t.yScale[0]) * rng());
-        else sy = s * (t.uniform ? 1 : 0.85 + rng() * 0.3);
-        if (t.allowLava && water !== null && y < water) y = water;
-        y -= (t.sink || 0) * sy;
+        const md = this.models[t.m[vi]];
+        if (!md) continue;
+        const hgt = t.h[0] + (t.h[1] - t.h[0]) * Math.pow(r2, 1.5);
+        const s = hgt / Math.max(0.01, md.size.y);
         const tilt = t.tilt || 0;
-        const b = 0.82 + rng() * 0.3;
-        P.push({ x, y, z, s, sy, yaw, tx: (rng() - 0.5) * tilt, tz: (rng() - 0.5) * tilt, b });
-        if (t.collide) colliders.push({ x, z, r: t.collide * s + 0.4 });
-        if (t.cols) {
-          const cy = Math.cos(yaw), sy2 = Math.sin(yaw);
-          for (const [lx, lz, r] of t.cols) colliders.push({ x: x + (lx * cy + lz * sy2) * s, z: z + (-lx * sy2 + lz * cy) * s, r: r * s });
-        }
-        if ((++work & 31) === 0) yield;
+        P[vi].push({ x, y: y - (t.sink || 0) * hgt, z, s, yaw, tx: (r3 - 0.5) * tilt, tz: (r4 - 0.5) * tilt, b: 0.85 + r3 * 0.25 });
+        if (t.collide) colliders.push({ x, z, r: t.collide * Math.max(md.size.x, md.size.z) * s + 0.3 });
+        if ((++work & 63) === 0) yield;
       }
-      if (!P.length) continue;
-      for (const part of t.parts) {
-        const geo = part.geo();
-        const im = new THREE.InstancedMesh(geo, this.propMats[part.mat], P.length);
-        im.userData.sharedGeo = true;
-        for (let k = 0; k < P.length; k++) {
-          const p = P[k];
-          if (part.canopy) {
-            _p.set(p.x - ch.ox, p.y + p.sy * 0.93, p.z - ch.oz);
-            _q.setFromEuler(_e.set(0, p.yaw, 0));
-            const cs = p.sy * 0.3 + p.s * 2;
-            _s.set(cs, cs * 0.8, cs);
-          } else {
-            _p.set(p.x - ch.ox, p.y, p.z - ch.oz);
-            _q.setFromEuler(_e.set(p.tx, p.yaw, p.tz));
-            if (t.tree) _s.set(p.s, p.sy, p.s); else _s.set(p.s, p.sy, p.s);
-          }
-          _m.compose(_p, _q, _s);
-          im.setMatrixAt(k, _m);
-          if (part.mat !== 'glow') im.setColorAt(k, _c.copy(t.tintC).multiplyScalar(p.b));
-        }
-        im.instanceMatrix.needsUpdate = true;
-        if (im.instanceColor) im.instanceColor.needsUpdate = true;
-        im.computeBoundingSphere();
-        im.castShadow = this.opts.shadows && layer !== 'near' && part.mat !== 'glow';
-        im.receiveShadow = this.opts.shadows && part.mat !== 'glow';
-        im.matrixAutoUpdate = false; im.updateMatrix();
-        group.add(im);
+      for (let vi = 0; vi < t.m.length; vi++) {
+        if (!P[vi].length) continue;
+        const md = (lo && t.lo && this.models[t.m[vi] + '_lo']) || this.models[t.m[vi]];
+        const base = this.models[t.m[vi]];
+        const ys = base.size.y / Math.max(0.01, md.size.y);
+        this._instances(group, md, P[vi], t.tint, ch.ox, ch.oz, ys, layer !== 'near');
       }
       yield;
     }
     group.matrixAutoUpdate = false; group.updateMatrix();
     this.group.add(group);
     if (ch.layers[layer]) this._dropLayer(ch, layer);
-    ch.layers[layer] = { group, colliders };
+    ch.layers[layer] = { group, colliders, lo };
     ch.has[layer] = true;
+  }
+
+  _instances(group, md, list, tint, ox, oz, ys = 1, shadow = true) {
+    const base = new THREE.Color(tint || '#ffffff');
+    for (const part of md.parts) {
+      const im = new THREE.InstancedMesh(part.geometry, this.bank.get(part), list.length);
+      im.userData.shared = true;
+      for (let k = 0; k < list.length; k++) {
+        const p = list[k];
+        _p.set(p.x - ox, p.y, p.z - oz);
+        _q.setFromEuler(_e.set(p.tx || 0, p.yaw, p.tz || 0));
+        const s = p.s * ys;
+        _s.set(s, s, s);
+        _m.compose(_p, _q, _s);
+        im.setMatrixAt(k, _m);
+        im.setColorAt(k, _c.copy(base).multiplyScalar(p.b || 1));
+      }
+      im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      im.computeBoundingSphere();
+      im.castShadow = this.opts.shadows && shadow;
+      im.receiveShadow = this.opts.shadows;
+      im.matrixAutoUpdate = false; im.updateMatrix();
+      group.add(im);
+    }
+  }
+
+  // ---------------- towns ----------------
+  _updateTowns(riderIdx) {
+    const ahead = (this.opts.view * 1.1) / DS, behind = 120;
+    for (const t of this.road.towns) {
+      const want = t.i0 < riderIdx + ahead && t.i1 > riderIdx - behind;
+      const has = this.towns.get(t.id);
+      if (want && !has && t.i1 + 4 < this.road.count) this.towns.set(t.id, this._buildTown(t));
+      if (!want && has) {
+        this.group.remove(has.group);
+        has.group.traverse((o) => { if (o.isInstancedMesh) o.dispose(); });
+        this.towns.delete(t.id);
+      }
+    }
+    if (this.onTown) {
+      const t = this.road.townAt(riderIdx + 10);
+      if (t && t !== this._inTown) this.onTown(this.townName(t), t.port);
+      this._inTown = t;
+    }
+  }
+
+  townName(t) { const n = this.planet.town.names; return n[(t.id + this.seed) % n.length]; }
+
+  _buildTown(t) {
+    const road = this.road, pl = this.planet, T = pl.town;
+    const rng = mulberry32(t.seed);
+    const byKey = new Map();
+    const colliders = [];
+    const ox = road.x[t.i0], oz = road.z[t.i0];
+    const add = (key, x, y, z, yaw, hgt, extra = {}) => {
+      const md = this.models[key];
+      if (!md) return;
+      const s = hgt / Math.max(0.01, md.size.y);
+      if (!byKey.has(key)) byKey.set(key, []);
+      byKey.get(key).push({ x, y, z, s, yaw, b: 0.9 + rng() * 0.15 });
+      if (extra.collide !== false) colliders.push({ x, z, r: 0.42 * Math.max(md.size.x, md.size.z) * s });
+    };
+    const at = (i, off) => {
+      const k = Math.max(t.i0, Math.min(t.i1, Math.round(i)));
+      const h = road.hd[k], rx = Math.cos(h), rz = Math.sin(h);
+      return { x: road.x[k] + rx * off, z: road.z[k] + rz * off, y: road.y[k] - 0.15, h };
+    };
+    const houseH = (key) => key.startsWith('kenney_hangar-large') ? 11 : key.startsWith('kenney') ? 8 : key === 'qs_base_large' || key === 'qs_building_l' ? 8 : 6.5;
+    const portAt = t.port ? t.i0 + Math.floor((t.i1 - t.i0) / 2) : -1;
+    const portSide = rng() < 0.5 ? -1 : 1;
+    for (let i = t.i0 + 24; i < t.i1 - 22; i += 5 + Math.floor(rng() * 4)) {
+      for (const side of [-1, 1]) {
+        if (t.port && side === portSide && Math.abs(i - portAt) < 16) continue;
+        if (rng() > 0.78) continue;
+        const key = T.houses[Math.floor(rng() * T.houses.length)];
+        const off = (ROAD_HALF + 12 + rng() * 28) * side;
+        const p = at(i, off);
+        add(key, p.x, p.y, p.z, -p.h + (side > 0 ? -Math.PI / 2 : Math.PI / 2) + (rng() - 0.5) * 0.6, houseH(key) * (0.85 + rng() * 0.3));
+        for (let c = 0; c < 1 + Math.floor(rng() * 3); c++) {
+          const ck = T.clutter[Math.floor(rng() * T.clutter.length)];
+          const q = at(i + (rng() - 0.5) * 4, off + (rng() - 0.5) * 16 - side * 4);
+          const tall = /antenna|radar|support|dish/.test(ck);
+          add(ck, q.x, q.y, q.z, rng() * Math.PI * 2, tall ? 4 + rng() * 4 : 1.2 + rng() * 1.6, { collide: tall });
+        }
+        if (rng() < 0.35) {
+          const pk = T.parked[Math.floor(rng() * T.parked.length)];
+          const q = at(i + 2, (ROAD_HALF + 5 + rng() * 3) * side);
+          add(pk, q.x, q.y + 0.6, q.z, -q.h + (rng() - 0.5) * 0.8 + (rng() < 0.5 ? Math.PI : 0), pk.startsWith('qs_rover') ? 2.6 : 1.5, { collide: false });
+        }
+      }
+    }
+    if (t.port) { // spaceport: a big hangar with a landed ship on its pad
+      const p = at(portAt, (ROAD_HALF + 36) * portSide);
+      add(T.port[0], p.x, p.y, p.z, -p.h, 13);
+      const ship = T.port[1 + Math.floor(rng() * (T.port.length - 1))];
+      const q = at(portAt + 9, (ROAD_HALF + 30) * portSide);
+      const md = this.models[ship];
+      if (md) add(ship, q.x, q.y + 1.2, q.z, -q.h + 0.6, md.size.y * (22 / Math.max(md.size.x, md.size.z)));
+    }
+    for (const gi of [t.i0 + 14, t.i1 - 14]) { // town gates the lane passes through
+      const p = at(gi, 0);
+      add(T.gate, p.x, p.y - 0.4, p.z, Math.PI - p.h, 19, { collide: false });
+      for (const s of [-1, 1]) { const q = at(gi, s * 9.6); colliders.push({ x: q.x, z: q.z, r: 1.2 }); }
+    }
+    const group = new THREE.Group();
+    group.position.set(ox, 0, oz);
+    for (const [key, list] of byKey) {
+      const isBuilding = !T.parked.includes(key) && !T.port.slice(1).includes(key);
+      this._instances(group, this.models[key], list, isBuilding ? T.tint : '#ffffff', ox, oz, 1, true);
+    }
+    group.updateMatrixWorld(true);
+    this.group.add(group);
+    return { group, colliders };
   }
 
   // ---------------- lane ribbon ----------------
@@ -364,7 +434,11 @@ export class World {
     const b0 = Math.max(0, Math.floor((riderIdx - view / DS * 0.6) / BLOCK));
     const b1 = Math.floor((riderIdx + (view * 1.25) / DS) / BLOCK);
     for (const [b, blk] of this.blocks) {
-      if (b < b0 - 1 || b > b1 + 1) { this.group.remove(blk); blk.traverse((o) => { if (o.isInstancedMesh) o.dispose(); else if (o.geometry && !o.userData.sharedGeo) o.geometry.dispose(); }); this.blocks.delete(b); }
+      if (b < b0 - 1 || b > b1 + 1) {
+        this.group.remove(blk);
+        blk.traverse((o) => { if (o.isInstancedMesh) o.dispose(); else if (o.isMesh && !o.userData.shared) o.geometry.dispose(); });
+        this.blocks.delete(b);
+      }
     }
     let built = 0;
     for (let b = b0; b <= b1 && built < 3; b++) {
@@ -378,7 +452,7 @@ export class World {
   _buildBlock(b) {
     const r = this.road, k0 = b * BLOCK, n = BLOCK + 1;
     const W = ROAD_HALF + SHOULDER;
-    const cols = [-W, -ROAD_HALF, 0, ROAD_HALF, W];
+    const cols = [-W, -ROAD_HALF, -ROAD_HALF * 0.5, 0, ROAD_HALF * 0.5, ROAD_HALF, W];
     const nc = cols.length;
     const ox = r.x[k0], oz = r.z[k0];
     const pos = new Float32Array(n * nc * 3), nor = new Float32Array(n * nc * 3), ruv = new Float32Array(n * nc * 3);
@@ -392,7 +466,6 @@ export class World {
         ruv[v * 3] = (off + W) / (2 * W); ruv[v * 3 + 1] = (k * DS) % 4096; ruv[v * 3 + 2] = off + W;
       }
     }
-    // fix v wrap inside a block (keep continuous)
     for (let i = 1; i < n; i++) for (let c = 0; c < nc; c++) {
       const v = i * nc + c, pv = (i - 1) * nc + c;
       if (ruv[v * 3 + 1] < ruv[pv * 3 + 1]) ruv[v * 3 + 1] += 4096;
@@ -413,15 +486,16 @@ export class World {
     const mesh = new THREE.Mesh(geo, this.roadMat);
     mesh.receiveShadow = this.opts.shadows;
     g.add(mesh);
-    if (this.opts.markers) {
-      const spots = [];
-      for (let i = 0; i < BLOCK; i += 12) {
-        const k = k0 + i, h = r.hd[k], side = (Math.floor(k / 12) & 1) ? 1 : -1;
-        spots.push([r.x[k] + Math.cos(h) * (W + 1.2) * side - ox, r.y[k], r.z[k] + Math.sin(h) * (W + 1.2) * side - oz]);
-      }
+    const spots = [];
+    for (let i = 0; i < BLOCK; i += 12) {
+      const k = k0 + i, h = r.hd[k], side = (Math.floor(k / 12) & 1) ? 1 : -1;
+      if (r.wide[k] > 1) continue; // towns have their own buildings
+      spots.push([r.x[k] + Math.cos(h) * (W + 1.2) * side - ox, r.y[k], r.z[k] + Math.sin(h) * (W + 1.2) * side - oz]);
+    }
+    if (spots.length) {
       const posts = new THREE.InstancedMesh(this.postGeo, this.postMat, spots.length);
-      const lights = new THREE.InstancedMesh(this.lightGeo, this.propMats.glow, spots.length);
-      posts.userData.sharedGeo = lights.userData.sharedGeo = true;
+      const lights = new THREE.InstancedMesh(this.lightGeo, this.glowMat, spots.length);
+      posts.userData.shared = lights.userData.shared = true;
       spots.forEach((s, i) => { _m.makeTranslation(s[0], s[1] - 0.2, s[2]); posts.setMatrixAt(i, _m); lights.setMatrixAt(i, _m); });
       posts.computeBoundingSphere(); lights.computeBoundingSphere();
       g.add(posts, lights);
@@ -431,28 +505,27 @@ export class World {
     return g;
   }
 
-  // circle colliders near a point
   collide(x, z, radius, out) {
     const cx = Math.floor(x / CS), cz = Math.floor(z / CS);
     let best = null, bestPen = 0;
+    const test = (cs) => {
+      for (let k = 0; k < cs.length; k++) {
+        const c = cs[k];
+        const dx = x - c.x, dz = z - c.z, rr = c.r + radius;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < rr * rr) {
+          const d = Math.sqrt(d2) || 0.001, pen = rr - d;
+          if (pen > bestPen) { bestPen = pen; best = c; out.nx = dx / d; out.nz = dz / d; out.pen = pen; }
+        }
+      }
+    };
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
       const ch = this.chunks.get((cx + i) * 100003 + (cz + j));
       if (!ch) continue;
-      for (const ln of ['far', 'mid']) {
-        const L = ch.layers[ln];
-        if (!L) continue;
-        const cs = L.colliders;
-        for (let k = 0; k < cs.length; k++) {
-          const c = cs[k];
-          const dx = x - c.x, dz = z - c.z, rr = c.r + radius;
-          const d2 = dx * dx + dz * dz;
-          if (d2 < rr * rr) {
-            const d = Math.sqrt(d2) || 0.001, pen = rr - d;
-            if (pen > bestPen) { bestPen = pen; best = c; out.nx = dx / d; out.nz = dz / d; out.pen = pen; }
-          }
-        }
-      }
+      if (ch.layers.far) test(ch.layers.far.colliders);
+      if (ch.layers.mid) test(ch.layers.mid.colliders);
     }
+    for (const t of this.towns.values()) test(t.colliders);
     return best;
   }
 }
