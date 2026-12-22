@@ -1,7 +1,7 @@
 // Shaders that blend the downloaded photo textures (no procedural textures anywhere).
 import * as THREE from 'three';
 import { texAvg } from './assets.js';
-import { LOOK, HAZE_FN, patch, lookUniforms } from './look.js';
+import { LOOK, HAZE_FN, patch, lookUniforms, WET } from './look.js';
 
 const hex = (h) => new THREE.Color(h);
 // planet colours are given as the final average colour; the photo is scaled to match it
@@ -92,6 +92,7 @@ float farF = smoothstep( 260.0, 640.0, vDist ) * smoothstep( 0.25, 0.65, vAux.y 
 col = mix( col, cFar * ( 0.7 + 0.6 * nz2.r ), farF );
 #endif
 diffuseColor.rgb *= col;`)
+      .replace(...WET('0.3 * smoothstep( 0.8, 1.0, vWN.y )'))
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 #ifndef LOOK_LITE
 { // bumps from the photo's own light and dark
@@ -141,6 +142,7 @@ float a = smoothstep( 1.0, uInner - 0.06, edge + ( nzv - 0.5 ) * 0.5 );
 tc *= 0.92 + 0.16 * texture2D( tNoise, rp / 61.0 ).b;
 diffuseColor.a = a * a * ( 3.0 - 2.0 * a );
 diffuseColor.rgb *= tc;`)
+      .replace(...WET('0.95'))
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 float gl = smoothstep( 0.04, 0.0, abs( edge - uInner * 0.94 ) );
 float dash = step( 0.45, fract( vRuv.y / 9.0 ) );
@@ -236,7 +238,7 @@ export function makeSkyMaterial() {
     uniforms: {
       tA: { value: null }, tB: { value: null }, uMix: { value: 0 }, yawA: { value: 0 }, yawB: { value: 0 },
       cTintA: { value: new THREE.Color(1, 1, 1) }, cTintB: { value: new THREE.Color(1, 1, 1) }, cFog: { value: new THREE.Color() }, uHaze: { value: 0 },
-      uSun: { value: new THREE.Vector3(0, 1, 0) }, cSun: { value: new THREE.Color() },
+      uSun: { value: new THREE.Vector3(0, 1, 0) }, cSun: { value: new THREE.Color() }, uRain: { value: 0 }, uFlash: { value: 0 }, tCloud: { value: null }, uT: { value: 0 },
       uHazeSun: LOOK.uHazeSun, uSunFlat: LOOK.uSunFlat,
     },
     vertexShader: `
@@ -251,6 +253,7 @@ void main(){
 varying vec3 vDir;
 uniform sampler2D tA; uniform sampler2D tB; uniform float uMix; uniform float yawA; uniform float yawB;
 uniform vec3 cTintA; uniform vec3 cTintB; uniform vec3 cFog; uniform float uHaze; uniform vec3 uSun; uniform vec3 cSun;
+uniform float uRain, uFlash, uT; uniform sampler2D tCloud;
 ${HAZE_FN}
 vec2 eq( vec3 d, float yaw ){
   return vec2( ( atan( d.x, -d.z ) + yaw ) * RECIPROCAL_PI2, clamp( asin( clamp( d.y, 0.0, 1.0 ) ) * RECIPROCAL_PI * 2.0, 0.003, 0.997 ) );
@@ -261,6 +264,12 @@ void main(){
   if ( uMix > 0.001 ) col = mix( col, texture2D( tB, eq( d, yawB ) ).rgb * cTintB, uMix );
   float s = max( dot( d, uSun ), 0.0 );
   col += cSun * ( pow( s, 14.0 ) * 0.10 + pow( s, 160.0 ) * 0.25 + smoothstep( 0.99955, 0.9998, s ) );
+  if ( uRain > 0.001 ) { // a soft blanket of cloud closes over the sky photo
+    vec2 cp = d.xz / ( d.y + 0.22 );
+    float cl = texture2D( tCloud, cp * 0.16 + uT * 0.0011 ).r * 0.6 + texture2D( tCloud, cp * 0.41 - uT * 0.0016 ).g * 0.4;
+    col = mix( col, cFog * ( 0.62 + 0.8 * ( cl - 0.25 ) ), uRain * 0.93 );
+  }
+  col += vec3( 0.55, 0.62, 0.8 ) * uFlash * smoothstep( 0.55, 0.0, d.y ) * 0.35;
   float h = smoothstep( 0.0, 0.075 + uHaze * 0.3, d.y );
   col = mix( clamp( hazeColor( cFog, d ), 0.0, 1.0 ), min( col, 1.0 ), h );
   gl_FragColor = vec4( col, 1.0 );

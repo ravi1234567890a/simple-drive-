@@ -249,3 +249,42 @@ export function hyperspace(canvas, midpoint) {
     requestAnimationFrame(frame);
   });
 }
+
+// Falling rain: thin streaks in a box that travels with the camera, slanted by wind and by how fast you're moving.
+export class Rain {
+  constructor(scene, n) {
+    const pos = new Float32Array(n * 6), end = new Float32Array(n * 2), r = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) { const x = Math.random(), y = Math.random(), z = Math.random(), k = Math.random(); pos.set([x, y, z, x, y, z], i * 6); end[i * 2 + 1] = 1; r[i * 2] = r[i * 2 + 1] = k; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aEnd', new THREE.BufferAttribute(end, 1)); g.setAttribute('aRnd', new THREE.BufferAttribute(r, 1));
+    this.mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, fog: false, toneMapped: false,
+      uniforms: { uOff: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(0, -1, 0) }, uAmt: { value: 0 }, uCol: { value: new THREE.Color() } },
+      vertexShader: `uniform vec3 uOff, uDir; uniform float uAmt; attribute float aEnd, aRnd; varying float vA;
+const vec3 B = vec3( 44.0, 26.0, 44.0 );
+void main(){
+  vec3 p = mod( position * B - uOff, B ) - B * 0.5;
+  float d = length( p.xz );
+  vA = step( aRnd, uAmt ) * smoothstep( 1.5, 6.0, d ) * ( 1.0 - smoothstep( 12.0, 22.0, d ) ) * ( 0.35 + 0.65 * aEnd );
+  p += uDir * aEnd * ( 0.7 + 0.6 * aRnd );
+  gl_Position = projectionMatrix * modelViewMatrix * vec4( p, 1.0 );
+}`,
+      fragmentShader: 'uniform vec3 uCol; varying float vA; void main(){ if ( vA < 0.01 ) discard; gl_FragColor = vec4( uCol, vA * 0.62 ); }',
+    });
+    this.lines = new THREE.LineSegments(g, this.mat); this.lines.frustumCulled = false; this.lines.visible = false; scene.add(this.lines); this.scene = scene;
+    this.drift = new THREE.Vector3(); this.last = new THREE.Vector3(); this.v = new THREE.Vector3();
+  }
+  dispose() { this.scene.remove(this.lines); this.lines.geometry.dispose(); this.mat.dispose(); }
+  update(dt, cam, amount, haze, day) {
+    this.lines.visible = amount > 0.02;
+    const c = cam.position, u = this.mat.uniforms, B = [44, 26, 44];
+    if (dt > 0) { this.v.lerp(_rv.copy(c).sub(this.last).divideScalar(Math.max(dt, 0.001)).clampLength(0, 60), Math.min(1, dt * 4)); } this.last.copy(c);
+    if (!this.lines.visible) return;
+    this.drift.x += 2.5 * dt; this.drift.y -= 17 * dt; this.drift.z += 1.2 * dt;
+    const m = (v, b) => ((v % (b * 10)) + b * 10) % (b * 10); // a multiple of the box, so nothing jumps
+    u.uOff.value.set(m(c.x - this.drift.x, B[0]), m(c.y - this.drift.y, B[1]), m(c.z - this.drift.z, B[2]));
+    u.uDir.value.set(2.5 - this.v.x * 0.6, -17, 1.2 - this.v.z * 0.6).multiplyScalar(0.05);
+    u.uAmt.value = Math.min(1, amount * 1.05); u.uCol.value.copy(haze).lerp(_white, 0.6).multiplyScalar(0.5 + 0.5 * day);
+    this.lines.position.copy(c);
+  }
+}
+const _rv = new THREE.Vector3(), _white = new THREE.Color(1, 1, 1);

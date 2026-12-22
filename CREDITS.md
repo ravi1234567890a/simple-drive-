@@ -31,12 +31,36 @@ Downloaded via `trebeljahr/quaternius-showcase`.
 
 - *Space Kit*: hangars, gate, dishes and machinery (`kenney_*`). Downloaded via `Hidencod/tge-assets`.
 
+## Nature and ambience recordings, OpenGameArt (CC0)
+
+Trimmed, filtered, levelled and cross-faded into loops (`tools/asset-prep/sounds.py`). Files are in `assets/amb/`; page addresses are `https://opengameart.org/content/NAME`.
+
+| File | Title | Author | Page |
+|---|---|---|---|
+| rain_soft | AMB Rain Loop 1 | Kresiek The Furry | amb-rain-loop-1 |
+| rain_hard | AMB Rain Loop 2 | Kresiek The Furry | amb-rain-loop-2 |
+| rain_roof | Rain in the Gutter Loop | Ogrebane | rain-gutter-loop |
+| thunder | Rain + Long Thunder | WuxiaScrub | rain-long-thunder |
+| birds_a, bird_1 to 4 | Forest bird sounds | pauliuw | forest-bird-sounds |
+| birds_b | AMB Morning Sounds | Kresiek The Furry | amb-morning-sounds-perfect-loop |
+| bird_5 to 7 | Ambient Bird Sounds | isaiah658 | ambient-bird-sounds |
+| crickets_a | cricket sounds | syncopika | cricket-sounds |
+| crickets_b | Sound Effects Pack (night crickets) | OwlishMedia | sound-effects-pack |
+| wind_low | Storm Arwen 2022 | Tsorthan Grove | storm-arwen-2022 |
+| wind_high | wind1 | Luke.RUSTLTD | wind1 |
+| water | Sea and river wave sounds | RandomMind | sea-and-river-wave-sounds |
+| rumble | underwater or space engine rumble | gmason | underwater-or-space-engine-rumble |
+| embers | Fireplace Sound loop | PagDev | fireplace-sound-loop |
+| town | Misc SFX Pack (street ambience) | Timopy | misc-sfx-pack |
+| chime | Pleasing Bell Sound Effect | Spring Spring | pleasing-bell-sound-effect |
+
 ## Music, OpenGameArt (CC0)
 
-- "Space Music: Out There" by yd
-- "Calm Track" by pmiller
-- "Caught in the Desert Plains" by Tozan
-- "Atmospheric puzzles" (space, summer) by qubodup
+- **Lo-fi** by HoliznaCC0, from the collections `lo-fi-and-chill-collection`, `sad-lo-fi-lofi-collectioni` and `happy-lo-fi-lofi-collection`: First Snow, Morning Coffee, Snow Drift, Glad To Be Stuck Inside, 2 Hour Delay, Everything You Ever Dreamed, Something In the Air, A Little Shade, Fire Place, Winter Blues, Yesterday, Letting Go Of The Past, Clouds.
+- **"Chill lofi inspired"** by omfgdude, loop edit by qubodup.
+- **Space:** "Space Music: Out There" by yd, "Calm Track" by pmiller, "Caught in the Desert Plains" by Tozan.
+
+All sounds and music were downloaded from the `zuujis-cc0/opengameart-*` mirrors on GitHub, and every track was brought to the same loudness.
 
 ## three.js (MIT)
 
@@ -45,4 +69,4 @@ Downloaded via `trebeljahr/quaternius-showcase`.
 
 ## Sound effects
 
-Engine hum, wind and fly-bys are synthesized live with the Web Audio API.
+The engine hum, rushing air, passing ships and the optional brown and pink noise are made live with the Web Audio API. Raindrops on the window are a shader effect, not a texture.

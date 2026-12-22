@@ -6,20 +6,21 @@ import { A, assetUrl, loadManifest, texture, fxTexture, preload } from './assets
 import { World } from './world.js';
 import { Env, PRESETS, PRESET_LABEL } from './env.js';
 import { Vehicle, Autopilot, PAINTS, VEHICLES } from './vehicle.js';
-import { CameraRig, CAM_NAMES } from './camera.js';
-import { Weather, Kick, SpeedLines, hyperspace } from './fx.js';
+import { CameraRig, CAM_NAMES, CAM } from './camera.js';
+import { Weather, Kick, Rain, SpeedLines, hyperspace } from './fx.js';
 import { Traffic } from './traffic.js';
-import { Audio, TRACKS } from './audio.js';
+import { Sound, STATIONS, MIX_DEFAULT, steadyClock } from './sound.js';
+import { StudyUI } from './study.js';
 import { Input } from './input.js';
 import { hashStr } from './noise.js';
 import { LOOK } from './look.js';
 import { Post } from './post.js';
 
 const QUALITY = {
-  low: { pr: 1.0, view: 950, lod0: 190, lod1: 430, lod2: 760, props: 420, detail: 140, density: 0.6, segs: [64, 32, 16, 8], post: false, shadows: false, weather: 900, shadowMap: 0, shadowSize: 0, budget: 4, cars: 5, ships: 2 },
-  medium: { pr: 1.25, view: 1350, lod0: 240, lod1: 600, lod2: 1050, props: 580, detail: 220, density: 1.2, segs: [96, 48, 24, 12], post: true, shadows: true, weather: 1800, shadowMap: 1536, shadowSize: 70, budget: 5, cars: 9, ships: 4 },
-  high: { pr: 2.0, view: 1900, lod0: 300, lod1: 760, lod2: 1400, props: 820, detail: 300, density: 1.7, segs: [128, 64, 32, 16], post: true, shadows: true, weather: 3000, shadowMap: 2048, shadowSize: 100, budget: 6, cars: 14, ships: 6 },
-  ultra: { pr: 2.0, view: 2600, lod0: 430, lod1: 1000, lod2: 1900, props: 1150, detail: 400, density: 2.5, segs: [128, 64, 32, 16], post: true, shadows: true, weather: 4000, shadowMap: 3072, shadowSize: 130, budget: 7, cars: 16, ships: 8 },
+  low: { rain: 2400, pr: 1.0, view: 950, lod0: 190, lod1: 430, lod2: 760, props: 420, detail: 140, density: 0.6, segs: [64, 32, 16, 8], post: false, shadows: false, weather: 900, shadowMap: 0, shadowSize: 0, budget: 4, cars: 5, ships: 2 },
+  medium: { rain: 5500, pr: 1.25, view: 1350, lod0: 240, lod1: 600, lod2: 1050, props: 580, detail: 220, density: 1.2, segs: [96, 48, 24, 12], post: true, shadows: true, weather: 1800, shadowMap: 1536, shadowSize: 70, budget: 5, cars: 9, ships: 4 },
+  high: { rain: 8500, pr: 2.0, view: 1900, lod0: 300, lod1: 760, lod2: 1400, props: 820, detail: 300, density: 1.7, segs: [128, 64, 32, 16], post: true, shadows: true, weather: 3000, shadowMap: 2048, shadowSize: 100, budget: 6, cars: 14, ships: 6 },
+  ultra: { rain: 11000, pr: 2.0, view: 2600, lod0: 430, lod1: 1000, lod2: 1900, props: 1150, detail: 400, density: 2.5, segs: [128, 64, 32, 16], post: true, shadows: true, weather: 4000, shadowMap: 3072, shadowSize: 130, budget: 7, cars: 16, ships: 8 },
 };
 const CURVES = { straight: 0.25, flowing: 0.6, twisty: 1.0 };
 
@@ -30,7 +31,9 @@ const store = {
 };
 const weakDevice = (navigator.deviceMemory || 8) <= 4 && (navigator.hardwareConcurrency || 8) <= 4;
 const S = Object.assign({ planet: 'tashari', vehicle: 'ship_executioner', paint: 'ember', curve: 'flowing', quality: 'auto', seed: String(Math.floor(Math.random() * 99999)),
-  music: 0.5, sfx: 0.8, sky: 'day', cycle: false, weather: 0.25, cruise: 0.75, traffic: 1, tour: false }, store.load());
+  sky: 'day', cycle: true, weather: 0.25, cruise: 0.6, traffic: 1, tour: false, station: 'lofi', noiseType: 'brown', gaps: true, rain: 'auto', plan: '25/5', studySpeed: 0.25, studyCam: 4,
+  calm: matchMedia('(prefers-reduced-motion: reduce)').matches, dim: 0, saver: false }, store.load());
+S.mix = Object.assign({}, MIX_DEFAULT, S.mix); if (!STATIONS[S.station]) S.station = 'lofi';
 delete S._autoQ;
 S._autoQ = weakDevice ? 'low' : 'medium';
 if (!VEHICLES[S.vehicle]) S.vehicle = 'ship_executioner';
@@ -55,11 +58,12 @@ A.renderer = renderer;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.3, 3000);
 scene.add(camera);
-let resScale = 1;
+let resScale = 1, popWin = null;
+const viewW = () => (popWin ? popWin.innerWidth : innerWidth), viewH = () => (popWin ? popWin.innerHeight : innerHeight);
 function applySize() {
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, qualityPreset().pr) * resScale);
-  renderer.setSize(innerWidth, innerHeight, false);
-  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(viewW(), viewH(), false);
+  camera.aspect = viewW() / Math.max(1, viewH()); camera.updateProjectionMatrix();
 }
 addEventListener('resize', applySize);
 applySize();
@@ -70,20 +74,24 @@ renderer.info.autoReset = false;
 function drawFrame() {
   renderer.info.reset();
   renderer.render(scene, camera);
-  if (post.on && qualityPreset().post) post.render(camera, env.skyMat.uniforms.uSun.value, LOOK.uHazeSun.value, env.day, env.weather);
+  if (post.on && qualityPreset().post) post.render(camera, env.skyMat.uniforms.uSun.value, LOOK.uHazeSun.value, env.day, env.weather, env.rain, rig.cabin && !snowy() ? rainNow : 0, simTime);
 }
 const input = new Input(canvas);
-const audio = new Audio();
+const audio = new Sound(S.mix); audio.station = S.station; audio.gaps = S.gaps; audio.noiseType = S.noiseType;
 const rig = new CameraRig(camera);
 const autopilot = new Autopilot();
 const speedLines = new SpeedLines(camera);
 const vehicle = new Vehicle(scene);
-let sprites, shared, world, weather, kick, traffic, models;
+let last = performance.now();
+let sprites, shared, world, rain, ui, weather, kick, traffic, models;
 let state = 'loading';
 let currentPlanet = null, arrivalOdo = 0, hudHidden = false, simTime = 0, cycleT = 0;
 
 const seedNum = () => hashStr(String(S.seed)) % 1000000;
+let study = false, rainNow = 0, rainGoal = 0, rainRate = 1 / 15, rainLeft = 150, wetNow = 0;
+const snowy = () => !!currentPlanet && currentPlanet.weather === 'snow';
 function toast(msg, ms = 2400) {
+  if (study) return; // nothing pops up while studying
   const t = $('toast'); t.innerHTML = msg; t.classList.add('show');
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), ms);
 }
@@ -115,7 +123,9 @@ async function buildWorld(planet, keepIdx, keepSpeed) {
   world.ensureRoad(startIdx);
   vehicle.place(world.road, startIdx);
   if (keepSpeed) { vehicle.vel.set(Math.sin(vehicle.yaw) * keepSpeed, 0, -Math.cos(vehicle.yaw) * keepSpeed); vehicle.speed = keepSpeed; }
-  weather.count = q.weather; weather.setPlanet(planet); weather.intensity = S.weather;
+  if (rain) rain.dispose(); rain = new Rain(scene, q.rain);
+  weather.count = q.weather * (planet.weather === 'snow' ? 1.6 : 1); weather.setPlanet(planet); weather.intensity = S.weather;
+  audio.scene.planet = planet.id;
   kick.setColor(planet.kick);
   rig.first = true;
   setMsg(`Generating ${planet.name}…`);
@@ -126,7 +136,7 @@ async function buildWorld(planet, keepIdx, keepSpeed) {
     total = Math.max(total, left);
     setBar(0.5 + 0.5 * (1 - left / Math.max(1, total)));
     if (left === 0 && f > 2) break;
-    await new Promise((r) => requestAnimationFrame(r));
+    await new Promise((r) => { const w = popWin || window, t = setTimeout(r, 120); w.requestAnimationFrame(() => { clearTimeout(t); r(); }); });
   }
   arrivalOdo = vehicle.odometer;
   $('planetName').textContent = planet.name.toUpperCase();
@@ -139,11 +149,17 @@ function updateHash() {
 
 async function jumpTo(planet) {
   if (state === 'jump' || state === 'loading') return;
-  const prev = state; state = 'jump';
+  const prev = state;
+  if (study) { // no white flash: the picture goes softly dark and comes back somewhere else
+    $('fade').classList.add('on'); await new Promise((r) => setTimeout(r, 2700)); state = 'jump';
+    const spd = vehicle.speed; await buildWorld(planet, 0, spd); state = prev; if (ui) ui.buildAll();
+    setTimeout(() => $('fade').classList.remove('on'), 400); return;
+  }
+  state = 'jump';
   audio.whoosh();
   const spd = Math.min(vehicle.speed, vehicle.spec.vmax);
   await hyperspace($('hyper'), async () => { await buildWorld(planet, 0, prev === 'ride' ? Math.max(spd, 25) : 0); });
-  state = prev === 'jump' ? 'ride' : prev;
+  state = prev === 'jump' ? 'ride' : prev; if (ui) ui.buildAll();
   toast(`<b>${planet.name}</b> — ${planet.kind}`, 3500);
 }
 
@@ -196,20 +212,87 @@ async function rebuildSame(keepPlace) {
 $('seed').addEventListener('change', () => { S.seed = $('seed').value.trim() || '1'; store.save(S); rebuildSame(); });
 $('dice').onclick = () => { S.seed = String(Math.floor(Math.random() * 99999)); $('seed').value = S.seed; store.save(S); rebuildSame(); };
 $('go').onclick = () => startRide();
+$('goStudy').onclick = () => { startRide(); if (!study) toggleStudy(); };
 
 function startRide() {
-  audio.start(); audio.setVolumes(S.sfx, S.music);
+  audio.start(); document.body.classList.remove('menuing');
   $('menu').classList.add('hidden'); $('pause').classList.add('hidden');
   $('hud').classList.toggle('hidden', hudHidden);
-  if (state === 'menu') { rig.mode = 0; rig.first = true; autopilot.on = false; }
-  state = 'ride';
-  $('hint').classList.add('show');
+  if (state === 'menu') { rig.mode = study ? S.studyCam : 0; rig.first = true; autopilot.on = study; }
+  state = 'ride'; applyCalm();
+  if (!study) $('hint').classList.add('show');
   setTimeout(() => $('hint').classList.remove('show'), 9000);
 }
-audio.onTrack = (t) => { if (state === 'ride' && S.music > 0) toast(`♪ ${t.title} — ${t.by}`, 3500); };
+audio.onTrack = (t) => { if (state === 'ride' && audio.mix.music > 0) toast(`♪ ${t.title} — ${t.by}`, 3500); if (ui) ui._now(); };
+audio.onFlash = () => { env.flash = 1; };
+
+// ---------- study mode, weather and the pop-out window ----------
+function applyCalm() { const c = study || S.calm; rig.calm = c; vehicle.calm = c; audio.scene.calm = c; }
+function toggleStudy() {
+  if (state === 'pause') startRide();
+  if (state !== 'ride') return;
+  study = !study; document.body.classList.toggle('study', study);
+  $('dStudy').textContent = study ? 'Leave study mode' : 'Study mode'; $('toast').classList.remove('show'); $('hint').classList.remove('show');
+  rig.mode = study ? S.studyCam : 0; rig.first = true; autopilot.on = study; applyCalm(); wakeLock(); ui.open(null); ui._scene();
+}
+let lock = null;
+async function wakeLock() { // keeps the screen from dimming while you study
+  try {
+    if (study && !document.hidden && !lock && navigator.wakeLock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); if (!study) lock.release(); }
+    else if (!study && lock) await lock.release();
+  } catch (e) { lock = null; /* not allowed on low battery, for example */ }
+}
+const RAIN = { off: 0, light: 0.3, steady: 0.6, heavy: 1 };
+function setRain(m) { S.rain = m; store.save(S); rainRate = 1 / 14; if (m === 'auto') { rainGoal = Math.max(0.45, rainNow); rainLeft = 240; } else rainGoal = RAIN[m]; }
+if (S.rain !== 'auto') rainGoal = RAIN[S.rain] || 0;
+function updateWeather(dt) {
+  if (S.rain === 'auto') { // showers drift in and out by themselves, taking a couple of minutes to change
+    rainLeft -= dt;
+    if (rainLeft <= 0) { rainRate = 1 / 150; if (rainGoal > 0) { rainGoal = 0; rainLeft = 300 + Math.random() * 360; } else { rainGoal = 0.3 + Math.random() * 0.6; rainLeft = 300 + Math.random() * 300; } }
+  }
+  rainNow += Math.max(-dt * rainRate, Math.min(dt * rainRate, rainGoal - rainNow));
+  wetNow += (Math.min(1, rainNow * 1.7) - wetNow) * (1 - Math.exp(-dt / (rainNow * 1.7 > wetNow ? 14 : 55)));
+  const snow = snowy(); env.rain = Math.min(1, rainNow * 1.25) * (snow ? 0.7 : 1); LOOK.uWet.value = snow ? 0 : wetNow;
+  if (weather) weather.intensity = snow ? Math.min(1, S.weather + rainNow) : S.weather * (1 - rainNow);
+}
+async function popOut() {
+  if (popWin) { popWin.close(); return; }
+  try {
+    if (window.documentPictureInPicture) {
+      const w = await documentPictureInPicture.requestWindow({ width: 480, height: 270 });
+      w.document.title = 'Speeder Roads'; const st = w.document.createElement('style');
+      st.textContent = 'body{margin:0;background:#05070d;overflow:hidden}canvas{width:100vw;height:100vh;display:block}#m{position:fixed;left:12px;bottom:8px;color:#fff;font:300 22px system-ui;text-shadow:0 1px 8px #000;font-variant-numeric:tabular-nums}';
+      const mini = w.document.createElement('div'); mini.id = 'm'; w.document.head.append(st); w.document.body.append(canvas, mini); ui.mini = mini;
+      popWin = w; $('popped').classList.remove('hidden'); w.addEventListener('resize', applySize);
+      w.addEventListener('pagehide', () => { popWin = null; ui.mini = null; document.body.prepend(canvas); $('popped').classList.add('hidden'); applySize(); restartLoop(); });
+      applySize(); restartLoop(); ui.tick();
+    } else if (document.pictureInPictureEnabled && canvas.captureStream) {
+      const v = document.createElement('video'); v.muted = true; v.srcObject = canvas.captureStream(30); await v.play(); await v.requestPictureInPicture();
+      videoPop = v; v.addEventListener('leavepictureinpicture', () => { v.srcObject.getTracks().forEach((t) => t.stop()); videoPop = null; });
+    } else ui.flash('This browser can\u2019t open a floating window');
+  } catch (e) { console.warn('Pop-out: ' + e.message); ui.flash('The floating window couldn\u2019t open'); }
+}
+let videoPop = null;
+document.addEventListener('visibilitychange', () => { last = performance.now(); wakeLock(); });
+let nearWater = 0, nearTown = 0, clockAt = performance.now();
+steadyClock(250, () => { // sound, timer and showers keep going even when the tab is hidden
+  const now = performance.now(), dt = Math.min(5, (now - clockAt) / 1000); if (dt < 0.4) return; clockAt = now;
+  if (!world || !ui) return;
+  const frozen = document.hidden && !popWin && !videoPop, live = state === 'ride';
+  if (frozen && live) updateWeather(dt);
+  if (!frozen) {
+    let wa = 0; if (currentPlanet.terrain.water === 'water') for (let i = 0; i < 12; i++) { const a = i * 1.05, r = i < 6 ? 22 : 65; if (world.liquidAt(vehicle.pos.x + Math.cos(a) * r, vehicle.pos.z + Math.sin(a) * r)) wa += i < 6 ? 0.13 : 0.05; }
+    nearWater += (Math.min(1, wa) - nearWater) * 0.2; const tn = world.road.townAt(vehicle.roadIdx) ? 1 : world.road.townAt(vehicle.roadIdx + 25) ? 0.4 : 0; nearTown += (tn - nearTown) * 0.12;
+  }
+  Object.assign(audio.scene, { day: env.day, rain: rainNow, snow: snowy(), water: nearWater, town: nearTown, cabin: rig.cabin && live, hidden: frozen });
+  audio.tick(dt); ui.tick();
+});
+steadyClock(33, () => { if (videoPop && document.hidden) { const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now; if (world && state !== 'loading') step(dt, true); } });
+input.on('study', () => toggleStudy());
+input.on('rain', () => { const o = ['off', 'auto', 'light', 'steady', 'heavy']; const n = o[(o.indexOf(S.rain) + 1) % o.length]; setRain(n); ui._scene(); toast((snowy() ? 'Snowfall: ' : 'Rain: ') + (n === 'auto' ? 'comes and goes' : n)); });
 
 // ---------- pause panel ----------
-function setSky(p) { S.sky = p; store.save(S); env.setPreset(p); buildPause(); toast(PRESET_LABEL[p]); }
+function setSky(p, slow) { S.sky = p; store.save(S); cycleT = 0; env.setPreset(p, false, slow ? 100 : 6); if (ui) ui._scene(); buildPause(); toast(PRESET_LABEL[p]); }
 function buildPause() {
   seg('skyBtns', PRESETS.map((p) => [p, PRESET_LABEL[p]]), S.sky, (v) => setSky(v));
 }
@@ -220,11 +303,8 @@ function bindRange(id, key, fn) {
 bindRange('wx', 'weather', (v) => { env.weather = v * 0.5; if (weather) weather.intensity = v; });
 bindRange('traf', 'traffic', (v) => { if (traffic) { const q = qualityPreset(); traffic.density = q.cars * v; traffic.shipCount = Math.round(q.ships * Math.max(0.4, v)); } });
 bindRange('cruise', 'cruise', (v) => { autopilot.speed = v; });
-bindRange('mus', 'music', () => audio.setVolumes(S.sfx, S.music));
-bindRange('sfxv', 'sfx', () => audio.setVolumes(S.sfx, S.music));
-$('cycle').checked = S.cycle; $('cycle').onchange = () => { S.cycle = $('cycle').checked; store.save(S); };
 $('resume').onclick = () => startRide();
-$('tomenu').onclick = () => { state = 'menu'; $('pause').classList.add('hidden'); $('hud').classList.add('hidden'); $('menu').classList.remove('hidden'); rig.mode = 3; autopilot.on = true; buildMenu(); };
+$('tomenu').onclick = () => { if (study) { state = 'ride'; toggleStudy(); } state = 'menu'; document.body.classList.add('menuing'); $('pause').classList.add('hidden'); $('hud').classList.add('hidden'); $('menu').classList.remove('hidden'); rig.mode = CAM.drift; rig.first = true; autopilot.on = true; buildMenu(); };
 $('copylink').onclick = () => {
   updateHash();
   (navigator.clipboard ? navigator.clipboard.writeText(location.href) : Promise.reject()).then(() => toast('Link copied — share this exact road'), () => toast('Seed: ' + S.seed));
@@ -248,7 +328,7 @@ function photo() {
 const cycleSky = (d) => setSky(PRESETS[(PRESETS.indexOf(S.sky) + d + PRESETS.length) % PRESETS.length]);
 input.on('pause', pause);
 input.on('camera', () => { if (state !== 'ride') return; rig.next(); toast(CAM_NAMES[rig.mode] + ' camera'); });
-input.on('autopilot', () => { if (state !== 'ride') return; autopilot.on = !autopilot.on; toast(autopilot.on ? 'Cruise on — sit back (steer or brake to take over)' : 'Cruise off'); });
+input.on('autopilot', () => { if (state !== 'ride') return; if (study) return; autopilot.on = !autopilot.on; toast(autopilot.on ? 'Cruise on — sit back (steer or brake to take over)' : 'Cruise off'); });
 input.on('hud', () => { hudHidden = !hudHidden; $('hud').classList.toggle('hidden', hudHidden || state !== 'ride'); });
 input.on('photo', () => photo());
 input.on('fullscreen', () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); else document.exitFullscreen(); });
@@ -266,25 +346,29 @@ $('tCam').onclick = () => { rig.next(); toast(CAM_NAMES[rig.mode] + ' camera'); 
 $('tAuto').onclick = () => { autopilot.on = !autopilot.on; toast(autopilot.on ? 'Cruise on' : 'Cruise off'); };
 
 // ---------- main loop ----------
-let last = performance.now();
 let fpsAcc = 0, fpsN = 0, fpsT = 0, slowFor = 0;
+let loopId = 0;
+function restartLoop() { const id = ++loopId; const f = () => { if (id !== loopId) return; (popWin || window).requestAnimationFrame(f); frame(performance.now()); }; (popWin || window).requestAnimationFrame(f); }
 function frame(now) {
-  requestAnimationFrame(frame);
   const rawDt = (now - last) / 1000;
+  if (S.saver && rawDt < 0.03) return;
   const dt = Math.min(0.1, rawDt);
   last = now;
   if (!world || state === 'loading') return;
-  tuneQuality(rawDt); // before drawing: resizing the canvas clears it
+  if (rawDt < 1 && !S.saver) tuneQuality(rawDt); // before drawing: resizing the canvas clears it
   step(dt, true);
 }
 
+let idleDrive = 0;
 function step(dt, draw) {
   simTime += dt;
   input.poll();
   if (input.dragDX || input.dragDY) { rig.drag(input.dragDX, input.dragDY); input.dragDX = input.dragDY = 0; }
   const live = state === 'ride' || state === 'menu' || state === 'jump';
   if (state === 'ride' && autopilot.on && (Math.abs(input.steer) > 0.3 || input.brake > 0)) { autopilot.on = false; toast('Cruise off'); }
-  if (state === 'menu') { autopilot.on = true; autopilot.speed = 0.55; } else autopilot.speed = S.cruise;
+  if (study && state === 'ride') { idleDrive = input.anyDrive ? 0 : idleDrive + dt; if (!autopilot.on && idleDrive > 4) autopilot.on = true; } // you can steer; it takes over again when you let go
+  if (state === 'menu') { autopilot.on = true; autopilot.speed = 0.35; } else autopilot.speed = study ? S.studySpeed : S.cruise;
+  if (state !== 'pause') updateWeather(dt);
   if (live) {
     const steps = Math.ceil(dt / (1 / 90));
     const h = dt / steps;
@@ -294,17 +378,18 @@ function step(dt, draw) {
     if (vehicle.hit < 0.1) vehicle._hitSnd = false;
     traffic.update(dt, vehicle, world.road, simTime);
   }
-  if (S.cycle && state === 'ride') { cycleT += dt; if (cycleT > 150) { cycleT = 0; cycleSky(1); } }
+  if (S.cycle && state === 'ride') { cycleT += dt; if (cycleT > 720) { setSky(PRESETS[(PRESETS.indexOf(S.sky) + 1) % PRESETS.length], true); } }
   vehicle.syncVisual(simTime, env.day, world, dt);
   rig.update(dt, vehicle, world, input, simTime);
   const q = qualityPreset();
   world.update(vehicle.pos.x, vehicle.pos.z, vehicle.roadIdx, state === 'jump' ? 12 : q.budget, camera.position.x, camera.position.z);
   env.update(dt, camera, vehicle.pos, q.view, world.liquidMat, simTime);
   const pr = renderer.getPixelRatio();
+  rain.update(live ? dt : 0, camera, snowy() ? 0 : rainNow, env.horizon, env.day);
   weather.update(dt, camera, simTime, env.day, pr);
   kick.update(dt, vehicle, world, env.day, pr, currentPlanet);
-  speedLines.update(dt, vehicle.speed / vehicle.spec.vmax, vehicle.boosting);
-  audio.update(dt, vehicle, state === 'ride');
+  speedLines.update(dt, rig.calm ? 0 : vehicle.speed / vehicle.spec.vmax, vehicle.boosting && !rig.calm);
+  Object.assign(audio.scene, { speed: vehicle.speed / vehicle.spec.vmax, throttle: vehicle.throttleVis, boost: vehicle.boosting, active: state === 'ride' || state === 'jump' }); audio.engine();
   if (S.tour && state === 'ride' && vehicle.odometer - arrivalOdo > 15000) jumpTo(PLANETS[(PLANETS.indexOf(currentPlanet) + 1) % PLANETS.length]);
   if (state === 'ride' && !hudHidden) {
     $('spd').textContent = Math.round(vehicle.speed * 3.6);
@@ -349,17 +434,21 @@ function tuneQuality(rawDt) {
     weather = new Weather(scene, qualityPreset().weather, sprites);
     kick = new Kick(scene, sprites);
     env.weather = S.weather * 0.5;
-    autopilot.on = true; rig.mode = 3;
+    autopilot.on = true; rig.mode = CAM.drift; document.body.classList.add('menuing');
     S.tour = S.planet === 'tour';
     await buildWorld(S.planet === 'tour' ? PLANETS[0] : planetById(S.planet));
     $('loading').classList.add('hidden');
+    ui = new StudyUI({ S, save: () => store.save(S), sound: audio, setRain, setSky, toggleStudy, pop: popOut, snowy, cam: () => rig.mode,
+      setCam: (v) => { rig.mode = v; rig.first = true; if (study) { S.studyCam = v; store.save(S); } }, setCalm: (v) => { S.calm = v; store.save(S); applyCalm(); },
+      setDim: (v) => { S.dim = v; store.save(S); $('dimmer').style.opacity = v; }, setSaver: (v) => { S.saver = v; store.save(S); }, setSpeed: (v) => { S.studySpeed = v; store.save(S); }, setCycle: (v) => { S.cycle = v; cycleT = 0; store.save(S); } });
+    $('dimmer').style.opacity = S.dim;
     buildMenu(); buildPause();
     $('menu').classList.remove('hidden');
     state = 'menu';
-    window.__game = { step, world: () => world, vehicle: () => vehicle, traffic: () => traffic, env, rig, renderer, post, LOOK, S, jumpTo, PLANETS, startRide, autopilot, camera, scene, setSky, TRACKS };
+    window.__game = { step, world: () => world, vehicle: () => vehicle, traffic: () => traffic, env, rig, renderer, post, LOOK, S, jumpTo, PLANETS, startRide, autopilot, camera, scene, setSky, audio, ui, toggleStudy, setRain, popOut, rain: () => rain, get study() { return study; }, get rainNow() { return rainNow; }, set rainNow(v) { rainNow = rainGoal = v; wetNow = Math.min(1, v * 1.7); } };
   } catch (err) {
     console.error(err);
     setMsg('Could not start: ' + (err && err.message ? err.message : err));
   }
-  requestAnimationFrame(frame);
+  restartLoop();
 })();

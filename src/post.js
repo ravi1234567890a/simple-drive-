@@ -34,6 +34,26 @@ void main(){
 void main(){ vec4 c = texture2D( t, vUv ); gl_FragColor = vec4( min( c.rgb * glow + cRay * c.a, 0.9 ), 1.0 ); }`,
     { t: { value: null }, cRay: { value: new THREE.Color() }, glow: { value: 0.4 } },
     { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor });
+    // rain on the window: drops bend the finished picture behind them
+    this.mDrops = mat(`uniform sampler2D t; uniform float asp, time, amt;
+vec4 h4( vec2 p ){ vec4 q = fract( vec4( p.xyxy ) * vec4( 0.1031, 0.1030, 0.0973, 0.1099 ) ); q += dot( q, q.wzxy + 33.33 ); return fract( ( q.xxyz + q.yzzw ) * q.zywx ); }
+void main(){
+  vec2 uv = vUv * vec2( asp, 1.0 ), o = vec2( 0.0 );
+  for ( int i = 0; i < 2; i++ ) { // beads that form, sit, and fade
+    float s = i == 0 ? 17.0 : 34.0; vec2 g = uv * s + float( i ) * 7.3, id = floor( g ); vec4 r = h4( id ); vec2 q = fract( g ) - 0.5 - ( r.xy - 0.5 ) * 0.5;
+    float life = fract( time * ( 0.012 + 0.02 * r.z ) + r.w ), rad = 0.12 + 0.2 * r.z;
+    float m = step( r.y, amt * 0.6 ) * ( 1.0 - smoothstep( rad * 0.55, rad, length( q * vec2( 1.0, 0.85 ) ) ) ) * smoothstep( 0.0, 0.05, life ) * ( 1.0 - smoothstep( 0.7, 1.0, life ) ); o += q * m * ( i == 0 ? 1.0 : 0.6 );
+  }
+  { // a few that slowly run down
+    float cx = floor( uv.x * 8.0 ); vec4 r = h4( vec2( cx, 3.0 ) ); float t = time * ( 0.02 + 0.03 * r.x ) + r.y * 9.0, k = floor( t ); vec4 r2 = h4( vec2( cx, k ) );
+    float y = 1.1 - fract( t ) * 1.25, x = ( cx + 0.3 + 0.4 * r2.x ) / 8.0 + sin( vUv.y * 24.0 + r2.y * 6.0 ) * 0.004; vec2 q = ( uv - vec2( x, y ) );
+    float on = step( r2.z, amt * 0.7 ), m = ( 1.0 - smoothstep( 0.008, 0.017, length( q * vec2( 1.0, 0.7 ) ) ) ) * on; o += q * 26.0 * m;
+    float tr = ( 1.0 - smoothstep( 0.002, 0.006, abs( q.x ) ) ) * smoothstep( 0.0, 0.02, q.y ) * ( 1.0 - smoothstep( 0.0, 0.3, q.y ) ) * on; o += vec2( q.x * 30.0, 0.0 ) * tr * 0.5;
+  }
+  if ( dot( o, o ) < 1e-5 ) discard;
+  vec3 c = texture2D( t, clamp( vUv - o * vec2( 0.55 / asp, 0.55 ), 0.0, 1.0 ) ).rgb;
+  gl_FragColor = vec4( c * 1.04 + 0.05 * clamp( o.y * 3.0, -0.6, 1.0 ), 1.0 );
+}`, { t: { value: null }, asp, time: { value: 0 }, amt: { value: 0 } });
   }
   _resize(w, h) {
     this.w = w; this.h = h;
@@ -46,7 +66,7 @@ void main(){ vec4 c = texture2D( t, vUv ); gl_FragColor = vec4( min( c.rgb * glo
   }
   _pass(m, tex, target) { m.uniforms.t.value = tex; this.quad.material = m; this.r.setRenderTarget(target); this.r.render(this.scene, this.cam); }
   // sunDir: where the sun is drawn, day: 0 at night
-  render(camera, sunDir, color, day, haze) {
+  render(camera, sunDir, color, day, haze, rain = 0, drops = 0, time = 0) {
     const r = this.r; r.getDrawingBufferSize(this.size);
     if (this.size.x !== this.w || this.size.y !== this.h) this._resize(this.size.x, this.size.y);
     const v = this.v.copy(sunDir).transformDirection(camera.matrixWorldInverse), front = -v.z;
@@ -55,7 +75,7 @@ void main(){ vec4 c = texture2D( t, vUv ); gl_FragColor = vec4( min( c.rgb * glo
     const off = Math.max(Math.abs(v.x), Math.abs(v.y));
     const k = front > 0.05 ? Math.max(0, 1 - Math.max(0, off - 0.9) / 0.8) * day : 0;
     if (k === 0) this.sun.set(-9, -9);
-    this.mOut.uniforms.cRay.value.copy(color).multiplyScalar(k * (0.42 + haze * 0.3));
+    this.mOut.uniforms.cRay.value.copy(color).multiplyScalar(k * (0.42 + haze * 0.3) * (1 - rain));
     this.mOut.uniforms.glow.value = 0.34 + (1 - day) * 0.35;
     const ac = r.autoClear; r.autoClear = false;
     r.copyFramebufferToTexture(this.copy);
@@ -63,6 +83,7 @@ void main(){ vec4 c = texture2D( t, vUv ); gl_FragColor = vec4( min( c.rgb * glo
     this.mBlur.uniforms.dir.value.set(1, 0); this.mBlur.uniforms.reach.value = 0.85; this._pass(this.mBlur, this.a.texture, this.b);
     this.mBlur.uniforms.dir.value.set(0, 1); this.mBlur.uniforms.reach.value = 0.14; this._pass(this.mBlur, this.b.texture, this.a);
     this._pass(this.mOut, this.a.texture, null);
+    if (drops > 0.02) { this.mDrops.uniforms.time.value = time; this.mDrops.uniforms.amt.value = drops; this._pass(this.mDrops, this.copy, null); }
     r.autoClear = ac;
   }
 }

@@ -24,7 +24,7 @@ export class Input {
   }
   on(name, fn) { this.handlers[name] = fn; }
   _press(k) {
-    const map = { KeyC: 'camera', KeyT: 'autopilot', KeyH: 'hud', KeyP: 'photo', Escape: 'pause', KeyF: 'fullscreen', KeyM: 'music', BracketLeft: 'timeBack', BracketRight: 'timeFwd', KeyQ: 'timeBack', KeyE: 'timeFwd', KeyJ: 'jump', KeyN: 'night', KeyR: 'respawn', KeyL: 'lane' };
+    const map = { KeyC: 'camera', KeyT: 'autopilot', KeyH: 'hud', KeyP: 'photo', Escape: 'pause', KeyF: 'fullscreen', KeyM: 'music', BracketLeft: 'timeBack', BracketRight: 'timeFwd', KeyQ: 'timeBack', KeyE: 'timeFwd', KeyJ: 'jump', KeyN: 'night', KeyR: 'respawn', KeyL: 'lane', KeyB: 'study', KeyO: 'rain' };
     if (k === 'Space') this.hop = true;
     if (map[k] && this.handlers[map[k]]) this.handlers[map[k]]();
   }

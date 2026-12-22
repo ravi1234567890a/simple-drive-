@@ -4,6 +4,18 @@ A cozy, endless hover-speeder ride across five planets. It runs in the browser a
 
 It's an original game with a space-western mood, and the pacing takes after [Slow Roads](https://slowroads.io). The planets, towns and speeders are its own, and it contains no Star Wars or Lucasfilm assets.
 
+## Study mode
+
+Press **STUDY** in the menu (or `B` while riding). The speeder drives itself at a gentle pace, the controls fade away, and nothing pops up, flashes or cuts. Move the mouse to bring back the dock:
+
+- **Sounds:** lo-fi, space music or nature only, with separate sliders for music, rain, wind, nature, towns, the speeder, and optional brown or pink noise.
+- **Scene:** four views (Drift, Chase, Window, Cockpit), rain, sky, slow day and night, study speed, dimmer, 30 fps battery saver.
+- **Timer:** 25/5, 50/10, 90/15 or an open-ended Flow count, with a soft chime. The time also shows in the tab title.
+- **To do:** up to six items.
+- **Pop out:** a small always-on-top window (Chrome).
+
+Sound and the timer keep going when you switch tabs. The ride waits where you left it, unless it's popped out. You can still steer; it takes over again when you let go. Settings and tasks are saved in your browser only.
+
 ## Play
 
 - **Online:** turn on GitHub Pages (Settings → Pages → Deploy from a branch → `main` / root), then open `https://ravi1234567890a.github.io/simple-drive-/`.
@@ -25,6 +37,7 @@ If it feels slow, set Graphics to **Low** in the menu. **Auto** adjusts by itsel
 | Look around | drag the mouse | right stick | |
 | Sky: dawn / day / sunset / night | Q / E (N = night) | | |
 | Next song | M | | |
+| Study mode / change the rain | B / O | | |
 | Hyperspace to the next planet | J | | |
 | Back onto the lane / switch cruise lane | R / L | | |
 | Photo / hide HUD / fullscreen | P / H / F | | |
@@ -45,7 +58,7 @@ Small towns sit along every lane, with traffic in both directions and ships over
 
 ```bash
 npm install
-npm run build   # bundles src/ into game.js and packs assets into assets-pack.js
+npm run build   # bundles src/ into game.js, and packs assets into assets-pack.js and sound-pack.js
 ```
 
 `tools/asset-prep/` holds the scripts that prepared the downloaded assets. They're kept for reference: their folder paths need editing before they'll run elsewhere. You don't need them to build the game.

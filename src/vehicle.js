@@ -228,7 +228,7 @@ export class Vehicle {
     const gR = world.groundAt(this.pos.x + nrx * 2.5, this.pos.z + nrz * 2.5), gL = world.groundAt(this.pos.x - nrx * 2.5, this.pos.z - nrz * 2.5);
     const side = clamp(Math.atan2(gR - gL, 5), -0.6, 0.6) * (1 - this.airborne * 0.8);
     const rollT = side + clamp(-this.yawRate * Math.max(0, vF) * 0.017 * s.bank, -0.5, 0.5) - this.steerS * 0.06 * s.bank;
-    this.roll += (rollT - this.roll) * Math.min(1, dt * 5);
+    this.roll += ((this.calm ? side + (rollT - side) * 0.45 : rollT) - this.roll) * Math.min(1, dt * (this.calm ? 2 : 5));
     this.throttleVis += ((this.boosting ? 1.6 : throttle) - this.throttleVis) * Math.min(1, dt * 6);
     this.shake = Math.max(0, this.shake - dt * 1.8);
     this.hit = Math.max(0, this.hit - dt * 2);
@@ -289,7 +289,7 @@ export class Autopilot {
     let target = v.spec.vmax * this.speed * clamp(1 - Math.abs(cd) * 1.6, 0.45, 1);
     if (road.townAt(v.roadIdx + 20)) target = Math.min(target, 22); // cruise gently through towns
     if (traffic) { const lead = traffic.leaderAhead(v.roadIdx, this.lane > 0 ? 1 : -1, 45); if (lead) target = Math.min(target, Math.max(0, lead.speed - 1 + (lead.gap - 20) * 0.3)); }
-    const steer = clamp(d * 2.6 - v.yawRate * 0.25, -1, 1);
+    const steer = v.calm ? clamp(d * 1.7 - v.yawRate * 0.45, -0.6, 0.6) : clamp(d * 2.6 - v.yawRate * 0.25, -1, 1);
     const throttle = v.speed < target ? clamp((target - v.speed) * 0.2 + 0.3, 0, 1) : 0;
     const brake = v.speed > target + 6 ? 0.5 : 0;
     return { steer, throttle, brake };
