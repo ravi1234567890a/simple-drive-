@@ -9,7 +9,6 @@ import { patch } from './look.js';
 import { mulberry32, hash2, smoothstep } from './noise.js';
 
 const CS = 256;
-const SEGS = [64, 32, 16, 8];
 const BLOCK = 64;
 const WRAP = 4096;
 
@@ -168,7 +167,7 @@ export class World {
   }
 
   *_buildTerrain(ch, lod) {
-    const segs = SEGS[lod], step = CS / segs, N = segs + 1, G = segs + 3;
+    const segs = this.opts.segs[lod], step = CS / segs, N = segs + 1, G = segs + 3;
     const road = this.road, H = this.hf.H, mask = this.hf.mask;
     const m = CORE + BLEND + MAXWIDE + step * 2;
     const list = road.segmentsInRect(ch.ox - m, ch.oz - m, ch.ox + CS + m, ch.oz + CS + m, []);
@@ -189,7 +188,7 @@ export class World {
           auxA[k + 1] = wantMask ? mask(x, z) : 0;
         }
       }
-      if ((j & 7) === 7) yield;
+      if ((j & 3) === 3) yield;
     }
     const nv = N * N, ns = 4 * segs;
     const pos = new Float32Array((nv + ns + 4) * 3), nor = new Float32Array((nv + ns + 4) * 3);
@@ -263,7 +262,7 @@ export class World {
     for (let ti = 0; ti < types.length; ti++) {
       const t = types[ti];
       const rng = mulberry32(hash2(ch.cx, ch.cz, this.seed * 31 + pl.props.indexOf(t) * 7919));
-      const dens = t.layer === 'near' ? this.opts.density : Math.min(1, this.opts.density + 0.25);
+      const dens = t.layer === 'near' ? this.opts.density : Math.min(1.3, this.opts.density + 0.25);
       const expected = t.density * area * dens;
       let count = Math.floor(expected) + (rng() < expected % 1 ? 1 : 0);
       // verge plants hug the lane, where you actually see them
@@ -286,7 +285,7 @@ export class World {
         if (k >= base && !gleft) { x = spots[(k - base) * 2]; z = spots[(k - base) * 2 + 1]; if (x === undefined) break; }
         else if (gleft > 0) { gleft--; x = gx + (rng() - 0.5) * 60; z = gz + (rng() - 0.5) * 60; }
         else { x = ch.ox + rng() * CS; z = ch.oz + rng() * CS; if (t.groups) { gx = x; gz = z; gleft = 1 + Math.floor(rng() * t.groups); count += gleft; } }
-        const vi = t.layer !== 'near' && t.m.length > 2 && rng() < 0.75 ? fav : Math.floor(rng() * t.m.length);
+        const vi = (fav + (t.m.length > 1 && rng() < 0.35 ? 1 : 0)) % t.m.length; // at most two variants per chunk keeps draw calls down
         const yaw = rng() * Math.PI * 2, r1 = rng(), r2 = rng(), r3 = rng(), r4 = rng();
         if (x < ch.ox || x >= ch.ox + CS || z < ch.oz || z >= ch.oz + CS) continue;
         if (t.accept && r1 > t.accept(mask(x, z), 0.5 + 0.7 * this.road.n.noise(x * 0.021, z * 0.021))) continue; // patches, not an even sprinkle

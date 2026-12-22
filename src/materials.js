@@ -1,7 +1,7 @@
 // Shaders that blend the downloaded photo textures (no procedural textures anywhere).
 import * as THREE from 'three';
 import { texAvg } from './assets.js';
-import { LOOK, HAZE_FN, patch } from './look.js';
+import { LOOK, HAZE_FN, patch, lookUniforms } from './look.js';
 
 const hex = (h) => new THREE.Color(h);
 // planet colours are given as the final average colour; the photo is scaled to match it
@@ -62,21 +62,45 @@ g2 = mix( g2, aG2, 0.3 + far * 0.5 );
 float gm = smoothstep( uG2Mix.x, uG2Mix.y, nz.r + ( nz2.b - 0.5 ) * 0.35 );
 vec3 col = mix( g1, g2, gm );
 col *= 0.88 + 0.24 * nz.g;
+vec2 gx = dFdx( wp ), gy = dFdy( wp );
+#ifndef LOOK_LITE
+// extra fine layer of the same photos close to the camera
+float closeUp = 1.0 - smoothstep( 14.0, 60.0, vDist );
+if ( closeUp > 0.0 ) {
+  float k = 1.0 / ( sG1 * 0.23 );
+  col *= mix( 1.0, clamp( dot( textureGrad( tG1, wp * k, gx * k, gy * k ).rgb * cG1 / aG1, vec3( 0.333 ) ), 0.45, 1.6 ), closeUp * 0.55 );
+}
+#endif
 vec3 nn = normalize( vWN );
-vec3 an = abs( nn ); an = an * an; an = an * an; an /= ( an.x + an.y + an.z );
-vec3 rx = texture2D( tRock, vec2( wp.y, vH ) / sRock ).rgb;
-vec3 rz = texture2D( tRock, vec2( wp.x, vH ) / sRock ).rgb;
-vec3 ry = texture2D( tRock, wp / sRock ).rgb;
-vec3 rk = soft( rx * an.x + ry * an.y + rz * an.z ) * cRock;
 float slope = 1.0 - nn.y;
 float rw = smoothstep( uRockSlope.x, uRockSlope.y, slope + ( nz2.r - 0.5 ) * 0.2 );
-col = mix( col, rk, rw );
+float hx = dFdx( vH ), hy = dFdy( vH );
+if ( rw > 0.004 ) { // the rock photo is only looked up where there is rock
+  vec3 an = abs( nn ); an = an * an; an = an * an; an /= ( an.x + an.y + an.z );
+  float k = 1.0 / sRock;
+  vec3 rx = textureGrad( tRock, vec2( wp.y, vH ) * k, vec2( gx.y, hx ) * k, vec2( gy.y, hy ) * k ).rgb;
+  vec3 rz = textureGrad( tRock, vec2( wp.x, vH ) * k, vec2( gx.x, hx ) * k, vec2( gy.x, hy ) * k ).rgb;
+  vec3 ry = textureGrad( tRock, wp * k, gx * k, gy * k ).rgb;
+  col = mix( col, soft( rx * an.x + ry * an.y + rz * an.z ) * cRock, rw );
+}
 col *= mix( 1.0, 0.9, vAux.x );
+#ifndef LOOK_LITE
+float relief = dot( col, vec3( 0.333 ) ) * mix( 0.55, 1.5, rw ) * ( 1.0 - smoothstep( 60.0, 420.0, vDist ) );
+#endif
 #ifdef FOREST_FAR
 float farF = smoothstep( 260.0, 640.0, vDist ) * smoothstep( 0.25, 0.65, vAux.y ) * ( 1.0 - rw );
 col = mix( col, cFar * ( 0.7 + 0.6 * nz2.r ), farF );
 #endif
 diffuseColor.rgb *= col;`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+#ifndef LOOK_LITE
+{ // bumps from the photo's own light and dark
+  vec3 sx = dFdx( -vViewPosition ), sy = dFdy( -vViewPosition ), r1 = cross( sy, normal ), r2 = cross( normal, sx );
+  float det = dot( sx, r1 ), dhx = clamp( dFdx( relief ), -0.2, 0.2 ), dhy = clamp( dFdy( relief ), -0.2, 0.2 );
+  vec3 g = sign( det ) * ( dhx * r1 + dhy * r2 );
+  normal = normalize( abs( det ) * normal - g * 0.5 );
+}
+#endif`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 #ifdef LAVA_GLOW
 totalEmissiveRadiance += vec3( 1.0, 0.32, 0.06 ) * pow( smoothstep( uLava + 9.0, uLava + 0.5, vH ), 2.0 ) * 1.4;
@@ -135,12 +159,12 @@ export function makeLiquidMaterial(planet, T) {
     cSky: { value: hex('#ffffff') }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, cSun: { value: hex('#ffffff') },
     uLight: { value: 1 },
   }]);
-  uniforms.uHazeSun = LOOK.uHazeSun; uniforms.uSunFlat = LOOK.uSunFlat;
+  lookUniforms(uniforms);
   uniforms.tNormal.value = T.water_normal; uniforms.tNoise.value = T.perlin;
   uniforms.tTex.value = type === 'ice' ? T.ice : type === 'lava' ? T.lava : T.water_normal;
   return new THREE.ShaderMaterial({
     uniforms, fog: true,
-    defines: { LIQ_LAVA: type === 'lava' ? 1 : 0, LIQ_ICE: type === 'ice' ? 1 : 0 },
+    defines: { LAVA_MID: '0.249', LIQ_LAVA: type === 'lava' ? 1 : 0, LIQ_ICE: type === 'ice' ? 1 : 0 },
     vertexShader: `
 #include <common>
 #include <fog_pars_vertex>
@@ -170,9 +194,17 @@ void main(){
   vec3 t1 = texture2D( tTex, ( p + flow * 2.0 ) / 32.0 + n1 * 0.15 ).rgb;
   vec3 t2 = texture2D( tTex, ( p - flow ) / 16.0 ).rgb;
   float n2 = texture2D( tNoise, ( p - flow * 0.7 ) / 61.0 + n1 * 0.2 ).g;
+  float n3 = texture2D( tNoise, ( p + flow * 0.4 ) / 1024.0 ).b;
   float crack = dot( t1, vec3( 1.1 ) ) * 0.55 + dot( t2, vec3( 1.1 ) ) * 0.45;
-  float heat = smoothstep( 0.38, 0.74, 0.5 + ( n1 - 0.5 ) * 1.5 + ( n2 - 0.5 ) * 1.9 + ( crack - 0.22 ) * 1.1 );
-  col = mix( vec3( 0.10, 0.035, 0.025 ) * ( 0.5 + crack * 2.0 ), mix( vec3( 0.75, 0.13, 0.02 ), vec3( 1.0, 0.55, 0.14 ), heat ), smoothstep( 0.05, 0.6, heat ) );
+  float cr = ( crack - LAVA_MID ) / LAVA_MID;
+  // cooled crust drifts in big plates; the melt shows between them and along the photo's cracks
+  float f0 = ( n3 - 0.5 ) * 2.2 + ( n1 - 0.5 ) * 2.6 + ( n2 - 0.5 ) * 1.1;
+  float open = 1.0 - smoothstep( 0.0, 0.34, abs( f0 ) ), heat = clamp( open + smoothstep( 0.35, 0.9, f0 ) * 0.75 - cr * 0.22, 0.0, 1.0 );
+  float pulse = 0.88 + 0.12 * sin( uTime * 0.5 + n1 * 20.0 );
+  col = vec3( 0.085, 0.045, 0.04 ) * clamp( 1.0 + cr * 0.8, 0.35, 2.2 ) * ( 0.5 + uLight );
+  col = mix( col, vec3( 0.62, 0.085, 0.012 ), smoothstep( 0.12, 0.5, heat ) );
+  col = mix( col, vec3( 1.0, 0.42, 0.08 ) * pulse, smoothstep( 0.45, 0.85, heat ) );
+  col = mix( col, vec3( 1.0, 0.78, 0.36 ), smoothstep( 0.86, 1.0, heat ) * 0.7 );
 #else
   vec3 n1 = texture2D( tNormal, p / 32.0 + vec2( uTime * 0.012, uTime * 0.008 ) ).rbg * 2.0 - 1.0;
   vec3 n2 = texture2D( tNormal, p / 8.0 - vec2( uTime * 0.017, -uTime * 0.01 ) ).rbg * 2.0 - 1.0;
@@ -241,14 +273,16 @@ void main(){
 export function makeMoonMaterial(tex, tint) {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, fog: false, toneMapped: false,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     uniforms: { map: { value: tex }, cTint: { value: hex(tint) }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uDay: { value: 1 } },
     vertexShader: 'varying vec3 vN; varying vec2 vUv; void main(){ vUv = uv; vN = normalize( mat3( modelMatrix ) * normal ); vec4 p = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); gl_Position = p; }',
     fragmentShader: `uniform sampler2D map; uniform vec3 cTint; uniform vec3 uSun; uniform float uDay; varying vec3 vN; varying vec2 vUv;
 void main(){
   float l = smoothstep( -0.15, 0.7, dot( normalize( vN ), uSun ) );
   vec3 c = pow( texture2D( map, vUv ).rgb, vec3( 0.8 ) ) * cTint * 1.5;
-  gl_FragColor = vec4( mix( c * ( 0.12 + l ), c * 0.45 + 0.55, uDay * 0.45 ), mix( 0.97, 0.06 + l * 0.62, uDay ) );
-  #include <colorspace_fragment>
+  // by day the moon only adds light to the sky (its dark side is just sky); at night it's solid
+  vec3 lit = pow( clamp( c * ( 0.12 + l ), 0.0, 1.0 ), vec3( 0.4545 ) ), day = pow( clamp( c * l * 0.8, 0.0, 1.0 ), vec3( 0.4545 ) ) * smoothstep( 0.0, 0.5, l ) * 0.62;
+  gl_FragColor = vec4( mix( lit, day, uDay ), mix( 0.97, max( day.r, max( day.g, day.b ) ), uDay ) );
 }`,
   });
 }

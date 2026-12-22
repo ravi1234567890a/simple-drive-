@@ -13,11 +13,12 @@ import { Audio, TRACKS } from './audio.js';
 import { Input } from './input.js';
 import { hashStr } from './noise.js';
 import { LOOK } from './look.js';
+import { Post } from './post.js';
 
 const QUALITY = {
-  low: { pr: 1.0, view: 950, lod0: 190, lod1: 430, lod2: 760, props: 420, detail: 130, density: 0.5, shadows: false, weather: 900, shadowMap: 0, shadowSize: 0, budget: 4, cars: 5, ships: 2 },
-  medium: { pr: 1.25, view: 1350, lod0: 240, lod1: 600, lod2: 1050, props: 560, detail: 200, density: 0.8, shadows: true, weather: 1800, shadowMap: 1536, shadowSize: 70, budget: 5, cars: 9, ships: 4 },
-  high: { pr: 2.0, view: 1900, lod0: 300, lod1: 760, lod2: 1400, props: 800, detail: 280, density: 1, shadows: true, weather: 3000, shadowMap: 2048, shadowSize: 100, budget: 6, cars: 14, ships: 6 },
+  low: { pr: 1.0, view: 950, lod0: 190, lod1: 430, lod2: 760, props: 420, detail: 140, density: 0.6, segs: [64, 32, 16, 8], post: false, shadows: false, weather: 900, shadowMap: 0, shadowSize: 0, budget: 4, cars: 5, ships: 2 },
+  medium: { pr: 1.25, view: 1350, lod0: 240, lod1: 600, lod2: 1050, props: 580, detail: 220, density: 1.2, segs: [96, 48, 24, 12], post: true, shadows: true, weather: 1800, shadowMap: 1536, shadowSize: 70, budget: 5, cars: 9, ships: 4 },
+  high: { pr: 2.0, view: 1900, lod0: 300, lod1: 760, lod2: 1400, props: 820, detail: 300, density: 1.7, segs: [128, 64, 32, 16], post: true, shadows: true, weather: 3000, shadowMap: 2048, shadowSize: 100, budget: 6, cars: 14, ships: 6 },
 };
 const CURVES = { straight: 0.25, flowing: 0.6, twisty: 1.0 };
 
@@ -63,6 +64,13 @@ addEventListener('resize', applySize);
 applySize();
 
 const env = new Env(scene, renderer);
+const post = new Post(renderer);
+renderer.info.autoReset = false;
+function drawFrame() {
+  renderer.info.reset();
+  renderer.render(scene, camera);
+  if (post.on && qualityPreset().post) post.render(camera, env.skyMat.uniforms.uSun.value, LOOK.uHazeSun.value, env.day, env.weather);
+}
 const input = new Input(canvas);
 const audio = new Audio();
 const rig = new CameraRig(camera);
@@ -92,13 +100,13 @@ async function buildWorld(planet, keepIdx, keepSpeed) {
   if (world) world.dispose();
   if (traffic) traffic.dispose();
   currentPlanet = planet;
-  LOOK.uDetail.value = q.detail + 60;
+  LOOK.uDetail.value = q.detail + 60; LOOK.lite = !q.post;
   camera.far = q.view * 1.15 + 300; camera.updateProjectionMatrix();
   await env.setPlanet(planet, S.sky);
   vehicle.mapShadow = q.shadows;
   env.setShadows(q.shadows, q.shadowSize, q.shadowMap);
   world = new World(scene, T, models, planet, seedNum() + PLANETS.indexOf(planet) * 7,
-    { view: q.view, lod0: q.lod0, lod1: q.lod1, lod2: q.lod2, props: q.props, detail: q.detail, density: q.density, shadows: q.shadows, curviness: CURVES[S.curve] });
+    { view: q.view, lod0: q.lod0, lod1: q.lod1, lod2: q.lod2, props: q.props, detail: q.detail, density: q.density, segs: q.segs, shadows: q.shadows, curviness: CURVES[S.curve] });
   world.onTown = (name, port) => { if (state === 'ride') toast(`Entering <b>${name}</b>${port ? ' · spaceport' : ''}`, 3000); };
   traffic = new Traffic(scene, models, world.bank, planet, sprites.spark1, { density: q.cars * S.traffic, ships: Math.round(q.ships * Math.max(0.4, S.traffic)) });
   traffic.onFlyby = (big) => audio.flyby(big);
@@ -229,7 +237,7 @@ function pause() {
   else if (state === 'pause') startRide();
 }
 function photo() {
-  renderer.render(scene, camera);
+  drawFrame();
   const a = document.createElement('a');
   a.download = `speeder-roads-${currentPlanet.id}-${Date.now()}.png`;
   a.href = canvas.toDataURL('image/png');
@@ -303,7 +311,9 @@ function step(dt, draw) {
     $('status').textContent = (autopilot.on ? 'CRUISE  ' : '') + (vehicle.boosting ? 'BOOST' : '');
     $('speedo').style.setProperty('--p', Math.min(1, vehicle.speed / vehicle.spec.boost).toFixed(3));
   }
-  if (draw) renderer.render(scene, camera);
+  LOOK.uHeadDir.value.set(Math.sin(vehicle.yaw), -0.1, -Math.cos(vehicle.yaw)).normalize();
+  LOOK.uHeadPos.value.copy(vehicle.pos).addScaledVector(LOOK.uHeadDir.value, 2); LOOK.uHeadPos.value.y += 0.6;
+  if (draw) drawFrame();
 }
 
 function tuneQuality(rawDt) {
@@ -312,6 +322,7 @@ function tuneQuality(rawDt) {
     const avg = fpsAcc / fpsN;
     fpsAcc = 0; fpsN = 0; fpsT = 0;
     const old = resScale;
+    if (avg > 1 / 42 && resScale < 0.75) post.on = false; // drop the glow before the picture gets blurry
     if (avg > 1 / 42) resScale = Math.max(0.5, resScale - 0.08);
     else if (avg < 1 / 57) resScale = Math.min(1, resScale + 0.04);
     if (old !== resScale) applySize();
@@ -330,6 +341,7 @@ function tuneQuality(rawDt) {
     const [plaster, metal] = await Promise.all([texture('white_plaster_rough_01'), texture('metal_plate_02')]);
     sprites = { spark1, circle, snowflake1 };
     perlin.wrapS = perlin.wrapT = THREE.RepeatWrapping;
+    LOOK.lkNoise.value = perlin;
     shared = { perlin, water_normal, ice, plaster, metal };
     await vehicle.init(S.quality === 'low' ? 'low' : 'med');
     await vehicle.setType(S.vehicle, S.paint);
@@ -343,7 +355,7 @@ function tuneQuality(rawDt) {
     buildMenu(); buildPause();
     $('menu').classList.remove('hidden');
     state = 'menu';
-    window.__game = { step, world: () => world, vehicle: () => vehicle, traffic: () => traffic, env, rig, renderer, S, jumpTo, PLANETS, startRide, autopilot, camera, scene, setSky, TRACKS };
+    window.__game = { step, world: () => world, vehicle: () => vehicle, traffic: () => traffic, env, rig, renderer, post, LOOK, S, jumpTo, PLANETS, startRide, autopilot, camera, scene, setSky, TRACKS };
   } catch (err) {
     console.error(err);
     setMsg('Could not start: ' + (err && err.message ? err.message : err));

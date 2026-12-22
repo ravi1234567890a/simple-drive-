@@ -16,6 +16,8 @@ const LIGHT = { // sun strength, sky fill, colour, lowest light angle
   night: { sun: 0.75, hemi: 0.85, col: '#9db8ff', el: 0.7, sky: '#8fa8ff' },
 };
 
+const MIST = { dawn: 1.7, day: 0.55, sunset: 1.15, night: 1.2 };
+
 const _c = new THREE.Color();
 
 export class Env {
@@ -127,6 +129,14 @@ export class Env {
     LOOK.uHazeSun.value.copy(a.fogSun).lerp(b.fogSun, k);
     const sd = _sd.copy(a.sunDir).lerp(b.sunDir, k).normalize();
     LOOK.uSunFlat.value.set(sd.x, sd.z).normalize(); LOOK.uTime.value = timeSec;
+    // ground mist: clings to water, or follows the lane's height on dry worlds; thickest at dawn
+    const M = this.planet.mist, T = this.planet.terrain, am = MIST[this.preset];
+    this.mistK = this.mistK === undefined ? am : this.mistK + (am - this.mistK) * Math.min(1, dt * 0.4);
+    const my = T.water ? T.level + 1 : focus.y - 4;
+    const mu = LOOK.uMist.value; mu.x = Math.abs(mu.x - my) > 60 ? my : mu.x + (my - mu.x) * Math.min(1, dt * 0.25);
+    mu.y = M[0] * this.mistK * (0.8 + this.weather); mu.z = 1 / M[1];
+    LOOK.uCloud.value = 0.12 + 0.4 * this.day;
+    LOOK.uHeadI.value = Math.max(0, 1 - this.day * 1.6) * 2.6;
     u.uSun.value.copy(sd); u.cSun.value.copy(this.sun.color).multiplyScalar(1.6 * this.day * (1 - this.weather * 0.7));
     this.fog.near = view * 0.03; this.fog.far = view * (1.0 - this.weather * 0.4) * (this.planet.haze || 1);
     this.sky.position.copy(camera.position);
@@ -135,7 +145,7 @@ export class Env {
       const bd = g.userData.b;
       g.position.set(Math.cos(bd.el) * Math.sin(bd.az), Math.sin(bd.el), -Math.cos(bd.el) * Math.cos(bd.az)).multiplyScalar(dist).add(camera.position);
       g.scale.setScalar(dist * Math.tan((bd.deg * Math.PI) / 360));
-      g.material.uniforms.uSun.value.copy(sd).y += 0.35; g.material.uniforms.uDay.value = this.day;
+      g.material.uniforms.uSun.value.copy(sd).y += 0.35; g.material.uniforms.uDay.value = this.day; g.material.blendDst = this.day > 0.4 ? THREE.OneMinusSrcColorFactor : THREE.OneMinusSrcAlphaFactor; // daylight moons can only brighten the sky
     }
     this.renderer.toneMappingExposure = 1;
     if (liquidMat) {
