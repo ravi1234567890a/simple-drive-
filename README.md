@@ -1,6 +1,6 @@
 # Speeder Roads
 
-A cozy, endless hover-speeder ride across five planets. It runs in the browser and is built with Chromebooks in mind. There are no goals or timers: just the lane, the music and the horizon.
+A cozy, endless hover-speeder ride across five planets. It runs in the browser and is built with Chromebooks in mind. Ride at your own pace, or build a career: earn credits, level up and finish chapters.
 
 It's an original game with a space-western mood, and the pacing takes after [Slow Roads](https://slowroads.io). The planets, towns and speeders are its own, and it contains no Star Wars or Lucasfilm assets.
 
@@ -24,6 +24,17 @@ Sound and the timer keep going when you switch tabs. The ride waits where you le
 If it feels slow, set Graphics to **Low** in the menu. **Auto** adjusts by itself.
 
 **Ultra** has the thickest scenery and longest view, for machines that hold 60 fps on High. Medium and up add drifting mist, cloud shadows, sun shafts, soft glow and bumpier ground. Low leaves those out to stay fast.
+
+## Career
+
+Open **CAREER** in the menu or the pause panel.
+
+- **Credits and XP** come from riding yourself: distance, near misses, air time, new towns and new planets. Every 1.5 km without a crash raises the pay, up to three times. Cruise control and study mode pay nothing.
+- **Chapters:** six, each with a handful of goals. Finish enough of them to open the next.
+- **Daily challenges:** three a day, with a bonus that grows for up to seven days in a row.
+- **Perks:** one point every three levels, and you can take them back for free.
+- **Achievements and statistics** cover everything you do.
+- **Saves:** three slots, saved by themselves in your browser with a backup. Use **Saves → Download a copy** to keep one or move it to another computer.
 
 ## Controls
 

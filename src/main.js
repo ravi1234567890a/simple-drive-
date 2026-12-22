@@ -18,6 +18,8 @@ import { Post } from './post.js';
 import { loadActors } from './actors.js';
 import { Life } from './life.js';
 import { Grass } from './grass.js';
+import { progress, driving } from './progress/index.js';
+import { CareerUI } from './progress/ui.js';
 
 const QUALITY = {
   low: { rain: 2400, pr: 1.0, view: 950, lod0: 190, lod1: 430, lod2: 760, props: 420, detail: 140, density: 0.6, segs: [64, 32, 16, 8], post: false, shadows: false, weather: 900, life: 0.4, grass: 0, shadowMap: 0, shadowSize: 0, budget: 4, cars: 5, ships: 2 },
@@ -86,7 +88,7 @@ const autopilot = new Autopilot();
 const speedLines = new SpeedLines(camera);
 const vehicle = new Vehicle(scene);
 let last = performance.now();
-let life, grass, sprites, shared, world, rain, ui, weather, kick, traffic, models;
+let career, life, grass, sprites, shared, world, rain, ui, weather, kick, traffic, models;
 let state = 'loading';
 let currentPlanet = null, arrivalOdo = 0, hudHidden = false, simTime = 0, cycleT = 0;
 
@@ -120,7 +122,11 @@ async function buildWorld(planet, keepIdx, keepSpeed) {
   env.setShadows(q.shadows, q.shadowSize, q.shadowMap);
   world = new World(scene, T, models, planet, seedNum() + PLANETS.indexOf(planet) * 7,
     { view: q.view, lod0: q.lod0, lod1: q.lod1, lod2: q.lod2, props: q.props, detail: q.detail, density: q.density, segs: q.segs, shadows: q.shadows, curviness: CURVES[S.curve] });
-  world.onTown = (name, port) => { if (state === 'ride') toast(`Entering <b>${name}</b>${port ? ' · spaceport' : ''}`, 3000); };
+  world.onTown = (name, port) => {
+    if (state !== 'ride') return;
+    toast(`Entering <b>${name}</b>${port ? ' · spaceport' : ''}`, 3000);
+    if (!study && !autopilot.on) progress.event('town', { name, planet: planet.id });
+  };
   traffic = new Traffic(scene, models, world.bank, planet, sprites.spark1, { density: q.cars * S.traffic, ships: Math.round(q.ships * Math.max(0.4, S.traffic)) });
   traffic.onFlyby = (big) => audio.flyby(big);
   life = new Life(scene, world, planet, q, T);
@@ -330,7 +336,7 @@ function photo() {
   a.download = `speeder-roads-${currentPlanet.id}-${Date.now()}.png`;
   a.href = canvas.toDataURL('image/png');
   a.click();
-  toast('Photo saved');
+  toast('Photo saved'); progress.event('photo');
 }
 const cycleSky = (d) => setSky(PRESETS[(PRESETS.indexOf(S.sky) + d + PRESETS.length) % PRESETS.length]);
 input.on('pause', pause);
@@ -384,6 +390,11 @@ function step(dt, draw) {
     if (vehicle.hit > 0.3 && !vehicle._hitSnd) { audio.hit(vehicle.hit); vehicle._hitSnd = true; }
     if (vehicle.hit < 0.1) vehicle._hitSnd = false;
     traffic.update(dt, vehicle, world.road, simTime);
+  }
+  if (state === 'ride') {
+    const manual = !study && !autopilot.on;
+    driving.update(dt, { vehicle, traffic, planet: currentPlanet, manual, night: env.day < 0.35, wet: rainNow > 0.15 });
+    career.tick();
   }
   if (S.cycle && state === 'ride') { cycleT += dt; if (cycleT > 720) { setSky(PRESETS[(PRESETS.indexOf(S.sky) + 1) % PRESETS.length], true); } }
   vehicle.syncVisual(simTime, env.day, world, dt);
@@ -452,10 +463,11 @@ function tuneQuality(rawDt) {
       setCam: (v) => { rig.mode = v; rig.first = true; if (study) { S.studyCam = v; store.save(S); } }, setCalm: (v) => { S.calm = v; store.save(S); applyCalm(); },
       setDim: (v) => { S.dim = v; store.save(S); $('dimmer').style.opacity = v; }, setSaver: (v) => { S.saver = v; store.save(S); }, setSpeed: (v) => { S.studySpeed = v; store.save(S); }, setCycle: (v) => { S.cycle = v; cycleT = 0; store.save(S); } });
     $('dimmer').style.opacity = S.dim;
+    career = new CareerUI({ isQuiet: () => study }); driving.follow(vehicle);
     buildMenu(); buildPause();
     $('menu').classList.remove('hidden');
     state = 'menu';
-    window.__game = { step, world: () => world, vehicle: () => vehicle, traffic: () => traffic, env, rig, renderer, life: () => life, grass: () => grass, post, LOOK, S, jumpTo, PLANETS, startRide, autopilot, camera, scene, setSky, audio, ui, toggleStudy, setRain, popOut, rain: () => rain, get study() { return study; }, get rainNow() { return rainNow; }, set rainNow(v) { rainNow = rainGoal = v; wetNow = Math.min(1, v * 1.7); } };
+    window.__game = { progress, driving, career, step, world: () => world, vehicle: () => vehicle, traffic: () => traffic, env, rig, renderer, life: () => life, grass: () => grass, post, LOOK, S, jumpTo, PLANETS, startRide, autopilot, camera, scene, setSky, audio, ui, toggleStudy, setRain, popOut, rain: () => rain, get study() { return study; }, get rainNow() { return rainNow; }, set rainNow(v) { rainNow = rainGoal = v; wetNow = Math.min(1, v * 1.7); } };
   } catch (err) {
     console.error(err);
     setMsg('Could not start: ' + (err && err.message ? err.message : err));
