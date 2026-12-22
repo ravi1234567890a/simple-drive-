@@ -1,25 +1,70 @@
-// Player speeder (Kenney Space Kit CC0 models, repainted) + hover physics + cruise control.
+// Player speeder (Quaternius CC0 ship models, repainted) + hover physics + cruise control.
 import * as THREE from 'three';
-import { model, fxTexture } from './assets.js';
+import { model, fxTexture, shipMaterial } from './assets.js';
 import { clamp, lerp } from './noise.js';
 import { LANE } from './road.js';
 
 export const PAINTS = [
-  { id: 'sand', name: 'Dune Tan', p: { __id: 'p-sand', metal: '#dccbb0', metalDark: '#a8957a', metalRed: '#9a4a2a', dark: '#3e3630' } },
-  { id: 'red', name: 'Racer Red', p: { __id: 'p-red', metal: '#e8e8e8', metalDark: '#b0b0b0', metalRed: '#c0281e', dark: '#26262a' } },
-  { id: 'black', name: 'Midnight', p: { __id: 'p-black', metal: '#2a2c32', metalDark: '#1c1d22', metalRed: '#c9a347', dark: '#111214' } },
-  { id: 'green', name: 'Scout Olive', p: { __id: 'p-green', metal: '#7a8458', metalDark: '#5c6444', metalRed: '#d9d4c0', dark: '#2e3226' } },
-  { id: 'white', name: 'Arctic', p: { __id: 'p-white', metal: '#f2f4f6', metalDark: '#c8ccd2', metalRed: '#2f6fb3', dark: '#30343a' } },
+  { id: 'ember', name: 'Ember', trim: '#e2582a', hull: '#f4efe6' },
+  { id: 'teal', name: 'Lagoon', trim: '#1f9c98', hull: '#f2f0ea' },
+  { id: 'gold', name: 'Marigold', trim: '#eda62b', hull: '#d9dde2' },
+  { id: 'rose', name: 'Rose', trim: '#d9587c', hull: '#f5ebea' },
+  { id: 'night', name: 'Midnight', trim: '#5fc8ff', hull: '#5d6675' },
 ];
 
-const BASE = { vmax: 74, boost: 118, accel: 21, boostAccel: 36, brake: 36, steerLo: 1.6, steerHi: 0.78, grip: 4.6, hover: 1.2, k: 40, c: 7.5, bank: 0.85, len: 4.6 };
+const BASE = { vmax: 74, boost: 118, accel: 21, boostAccel: 36, brake: 36, steerLo: 1.6, steerHi: 0.78, grip: 4.6, hover: 1.25, k: 40, c: 7.5, bank: 0.85, len: 6 };
+// jets: engine positions as fractions of the model's half width, height and half length
 export const VEHICLES = {
-  'kenney_craft-speedera': { name: 'Sand Skimmer', ...BASE },
-  'kenney_craft-speederb': { name: 'Dune Dart', ...BASE, vmax: 70, grip: 5.2, len: 4.8 },
-  'kenney_craft-speederc': { name: 'Ridge Runner', ...BASE, vmax: 80, boost: 125, steerHi: 0.7, len: 4.4 },
-  'kenney_craft-speederd': { name: 'Canyon Hauler', ...BASE, vmax: 64, accel: 17, grip: 6, bank: 0.5, len: 5.2 },
-  'kenney_craft-racer': { name: 'Comet Racer', ...BASE, vmax: 86, boost: 135, accel: 25, steerHi: 0.66, len: 4.2 },
+  ship_executioner: { name: 'Kestrel', ...BASE, len: 6.4, jets: [[-0.82, 0.32], [-0.2, 0.36], [0.2, 0.36], [0.82, 0.32]], jet: 0.62 },
+  ship_striker: { name: 'Heron', ...BASE, vmax: 80, boost: 125, steerHi: 0.72, len: 6.6, jets: [[-0.3, 0.36], [0.3, 0.36]], jet: 0.7 },
+  ship_dispatcher: { name: 'Swift', ...BASE, vmax: 78, grip: 5.2, len: 7, jets: [[-0.22, 0.3], [0.22, 0.3]], jet: 0.7 },
+  ship_challenger: { name: 'Badger', ...BASE, vmax: 66, accel: 17, grip: 6, bank: 0.6, len: 6.6, jets: [[-0.26, 0.3], [0.26, 0.3]], jet: 0.9 },
+  ship_omen: { name: 'Manta', ...BASE, vmax: 86, boost: 135, accel: 25, steerHi: 0.68, len: 7, jets: [[-0.12, 0.4], [0.12, 0.4]], jet: 0.8 },
 };
+
+// soft round glow drawn by the GPU (no texture)
+export function glowMaterial(color) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false,
+    uniforms: { c: { value: new THREE.Color(color) }, uK: { value: 1 } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv * 2.0 - 1.0; vec4 mv = modelViewMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ); vec2 s = vec2( length( modelMatrix[0].xyz ), length( modelMatrix[1].xyz ) ); mv.xy += position.xy * s; gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'varying vec2 vUv; uniform vec3 c; uniform float uK; void main(){ float r = length( vUv ); float a = exp( -r * r * 5.0 ) - 0.007; float core = smoothstep( 0.32, 0.05, r ); if ( a < 0.0 ) discard; gl_FragColor = vec4( ( c * a + vec3( core ) * 0.8 ) * uK, 1.0 ); }',
+  });
+}
+const GLOW_GEO = new THREE.PlaneGeometry(1, 1);
+
+// light ribbons that stream from the engines
+class Trail {
+  constructor(scene, n = 13) {
+    this.n = n; this.pts = [];
+    const g = this.geo = new THREE.BufferGeometry();
+    this.p = new Float32Array(n * 6); this.a = new Float32Array(n * 2);
+    g.setAttribute('position', new THREE.BufferAttribute(this.p, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('aA', new THREE.BufferAttribute(this.a, 1).setUsage(THREE.DynamicDrawUsage));
+    const idx = []; for (let i = 0; i < n - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    g.setIndex(idx);
+    this.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false, uniforms: { c: { value: new THREE.Color() } },
+      vertexShader: 'attribute float aA; varying float v; void main(){ v = aA; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
+      fragmentShader: 'varying float v; uniform vec3 c; void main(){ gl_FragColor = vec4( c * v * v, 1.0 ); }' });
+    this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.origin = new THREE.Vector3();
+    scene.add(this.mesh);
+  }
+  reset() { this.pts.length = 0; }
+  update(pos, rx, rz, strength, color) {
+    const P = this.pts, h = P[0];
+    if (h && h.p.distanceTo(pos) > 40) P.length = 0;
+    if (!P[1] || P[1].p.distanceTo(pos) > 0.9) { P.unshift({ p: pos.clone(), s: strength, rx, rz }); if (P.length > this.n) P.pop(); }
+    else { P[0].p.copy(pos); P[0].s = strength; }
+    this.mesh.position.copy(pos); this.mat.uniforms.c.value.copy(color);
+    for (let i = 0; i < this.n; i++) {
+      const q = P[Math.min(i, P.length - 1)], f = 1 - i / (this.n - 1), w = 0.05 * (0.3 + f);
+      const x = q.p.x - pos.x, y = q.p.y - pos.y, z = q.p.z - pos.z;
+      this.p.set([x - q.rx * w, y, z - q.rz * w, x + q.rx * w, y, z + q.rz * w], i * 6);
+      this.a[i * 2] = this.a[i * 2 + 1] = i < P.length ? f * q.s : 0;
+    }
+    this.geo.attributes.position.needsUpdate = true; this.geo.attributes.aA.needsUpdate = true;
+  }
+}
 
 export class Vehicle {
   constructor(scene) {
@@ -32,50 +77,54 @@ export class Vehicle {
     this.yaw = 0; this.roll = 0; this.pitch = 0; this.speed = 0; this.yawRate = 0;
     this.steerS = 0; this.odometer = 0; this.airborne = 0; this.boosting = false;
     this.throttleVis = 0; this.shake = 0; this.groundY = 0; this.hit = 0; this.overLiquid = null;
-    this.spec = VEHICLES['kenney_craft-speedera'];
+    this.spec = VEHICLES.ship_executioner;
     this.flames = [];
   }
 
   async init(quality) {
-    const spark = await fxTexture('spark1'), circle = await fxTexture('circle');
-    this.flameMat = new THREE.SpriteMaterial({ map: spark, color: 0x6fc8ff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false });
+    const circle = await fxTexture('circle');
+    this.flameMat = glowMaterial('#59b8ff');
+    this.trails = [new Trail(this.scene), new Trail(this.scene)]; this._tp = new THREE.Vector3(); this._tc = new THREE.Color();
     if (quality !== 'low') {
       this.head = new THREE.SpotLight(0xfff1dc, 0, 140, 0.5, 0.6, 1.2);
-      this.head.position.set(0, 0.8, -2);
-      this.head.target.position.set(0, -2, -30);
+      this.head.position.set(0, 2.2, -3);
+      this.head.target.position.set(0, -1.5, -46);
       this.root.add(this.head, this.head.target);
     }
-    this.blob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: circle, color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
+    this.blob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: circle, color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -4 }));
     this.blob.renderOrder = 2;
     this.scene.add(this.blob);
   }
 
   async setType(key, paintId) {
-    if (!VEHICLES[key]) key = 'kenney_craft-speedera';
+    if (!VEHICLES[key]) key = 'ship_executioner';
     this.type = key; this.spec = VEHICLES[key];
     const paint = PAINTS.find((p) => p.id === paintId) || PAINTS[0];
-    const md = await model(key, paint.p);
+    const job = (this.job = (this.job || 0) + 1);
+    const md = await model(key);
+    if (job !== this.job) return; // a newer choice was made while this one loaded
     if (this.mesh) { this.bodyPivot.remove(this.mesh); this.mesh.traverse((o) => { if (o.material) o.material.dispose(); }); }
     for (const f of this.flames) this.bodyPivot.remove(f);
     const g = new THREE.Group();
     const s = this.spec.len / Math.max(md.size.x, md.size.z);
     for (const part of md.parts) {
-      const m = new THREE.Mesh(part.geometry, new THREE.MeshPhongMaterial({ map: part.map, vertexColors: true, shininess: 60, specular: 0x555555 }));
+      const m = new THREE.Mesh(part.geometry, shipMaterial(part.map, paint));
       m.castShadow = true;
       g.add(m);
     }
-    g.scale.setScalar(s);
-    g.position.y = -0.45;
+    g.scale.setScalar(s); g.rotation.y = Math.PI; // models face +Z
+    g.position.y = -0.55;
     this.mesh = g;
     this.bodyPivot.add(g);
     const L = md.size.z * s, Wd = md.size.x * s;
-    this.flames = [-0.22, 0.22].map((x) => {
-      const sp = new THREE.Sprite(this.flameMat);
-      sp.position.set(x * Wd, -0.1, L / 2 + 0.15);
+    this.flames = this.spec.jets.map(([x, y]) => {
+      const sp = new THREE.Mesh(GLOW_GEO, this.flameMat);
+      sp.position.set((x * Wd) / 2, -0.55 + y * md.size.y * s, L / 2 - 0.1); sp.renderOrder = 5;
       this.bodyPivot.add(sp);
       return sp;
     });
-    this.blob.scale.set(Wd * 1.3, 1, L * 1.3);
+    for (const t of this.trails) t.reset();
+    this.blob.scale.set(Wd * 1.15, 1, L * 1.15);
   }
 
   place(road, idx) {
@@ -171,13 +220,19 @@ export class Vehicle {
     this.root.rotation.order = 'YXZ';
     this.root.rotation.set(this.pitch, -this.yaw, this.roll);
     const f = 0.5 + this.throttleVis * 0.6 + Math.sin(time * 40) * 0.05;
-    for (const fl of this.flames) fl.scale.setScalar(0.9 * f);
-    if (this.flameMat) this.flameMat.color.setRGB(0.4 + (this.boosting ? 0.6 : 0), 0.75, 1.0);
+    for (const fl of this.flames) fl.scale.setScalar(2.1 * this.spec.jet * f);
+    if (this.flameMat) {
+      const c = this.flameMat.uniforms.c.value; c.setRGB(this.boosting ? 1.0 : 0.25, this.boosting ? 0.6 : 0.62, this.boosting ? 0.25 : 1.0);
+      this.root.updateMatrixWorld(true);
+      const k = clamp(this.speed / this.spec.vmax, 0, 1.4) * (0.03 + 0.5 * (1 - day)) * (this.boosting ? 2 : 1) + (this.boosting ? 0.25 : 0), rx = Math.cos(this.yaw), rz = Math.sin(this.yaw);
+      this._tc.copy(c); if (!this.boosting) this._tc.setRGB(0.08, 0.4, 1.0);
+      [this.flames[0], this.flames[this.flames.length - 1]].forEach((f2, i) => { f2.getWorldPosition(this._tp); this.trails[i].update(this._tp, rx, rz, Math.sqrt(k), this._tc); });
+    }
     if (this.head) this.head.intensity = (1 - day) * 70;
     if (this.blob) {
       this.blob.position.set(this.pos.x, this.groundY + 0.08, this.pos.z);
       this.blob.rotation.y = -this.yaw;
-      this.blob.material.opacity = clamp(0.6 - (this.pos.y - this.groundY) * 0.08, 0.05, 0.6) * (0.4 + 0.6 * day);
+      this.blob.material.opacity = clamp(0.6 - (this.pos.y - this.groundY) * 0.08, 0.05, 0.6) * (0.4 + 0.6 * day) * (this.mapShadow ? 0.45 : 1);
     }
   }
 }

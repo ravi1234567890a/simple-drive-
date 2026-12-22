@@ -5,13 +5,13 @@
 <link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Speeder Roads — endless hover-speeder rides</title>
-<meta name="description" content="Endless, relaxing hover-bike rides across procedurally generated planets. Runs in the browser, made for Chromebooks.">
+<meta name="description" content="Endless, relaxing hover-speeder rides across procedurally generated planets. Runs in the browser, made for Chromebooks.">
 <style>
 :root { --amber: #ffb347; --cyan: #6fd3ff; --glass: rgba(10, 14, 24, 0.62); --line: rgba(255, 255, 255, 0.14); }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #02040c; color: #f2f4f8; font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; user-select: none; -webkit-user-select: none; }
 #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-#vignette { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.38) 100%); }
+#vignette { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 65%, rgba(20,10,30,0.16) 100%); }
 #hyper { position: fixed; inset: 0; width: 100%; height: 100%; display: none; z-index: 50; pointer-events: none; }
 .hidden { display: none !important; }
 button { font: inherit; color: inherit; cursor: pointer; }
@@ -23,7 +23,7 @@ h1, h3 { margin: 0; font-weight: 700; letter-spacing: 0.32em; text-transform: up
 #bar { display: block; height: 100%; width: 5%; background: linear-gradient(90deg, var(--cyan), var(--amber)); transition: width .2s; }
 #msg { opacity: .75; font-size: 14px; letter-spacing: .1em; }
 
-#menu { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; gap: 18px; padding: clamp(16px, 3vw, 36px); background: linear-gradient(180deg, rgba(2,4,12,0.75) 0%, rgba(2,4,12,0.1) 35%, rgba(2,4,12,0.15) 60%, rgba(2,4,12,0.85) 100%); overflow-y: auto; }
+#menu { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; gap: 18px; padding: clamp(16px, 3vw, 36px); background: linear-gradient(180deg, rgba(12,10,24,0.42) 0%, rgba(12,10,24,0) 34%, rgba(12,10,24,0.05) 55%, rgba(12,10,24,0.6) 100%); overflow-y: auto; }
 #menu header h1 { font-size: clamp(30px, 5.4vw, 70px); font-weight: 800; letter-spacing: 0.28em; line-height: 1; text-shadow: 0 2px 30px rgba(0,0,0,.6); }
 #menu header h1 span { color: var(--amber); margin-left: .3em; }
 #menu header p { margin: 10px 0 0; max-width: 640px; opacity: .85; font-size: 15px; text-shadow: 0 1px 8px #000; }
@@ -32,8 +32,8 @@ h1, h3 { margin: 0; font-weight: 700; letter-spacing: 0.32em; text-transform: up
 .card { text-align: left; background: var(--glass); border: 1px solid var(--line); border-radius: 14px; padding: 8px 8px 12px; backdrop-filter: blur(8px); transition: transform .15s, border-color .15s; display: flex; flex-direction: column; gap: 3px; }
 .card:hover { transform: translateY(-3px); border-color: rgba(255,255,255,.4); }
 .card.on { border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber), 0 8px 30px rgba(255, 179, 71, .18); }
-.card .thumb { height: 74px; border-radius: 9px; margin-bottom: 6px; overflow: hidden; display: grid; grid-template-rows: 64% 36%; }
-.card .thumb i { display: block; background-size: cover; background-position: center 32%; }
+.card .thumb { height: 104px; border-radius: 9px; margin-bottom: 6px; overflow: hidden; display: grid; }
+.card .thumb i { display: block; background-size: cover; background-position: center; }
 .card b { font-size: 15px; letter-spacing: .08em; }
 .card small { color: var(--amber); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
 .card em { font-style: normal; font-size: 12px; opacity: .72; line-height: 1.35; }
@@ -53,15 +53,13 @@ h1, h3 { margin: 0; font-weight: 700; letter-spacing: 0.32em; text-transform: up
 
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
 #planetName { position: absolute; top: 18px; left: 22px; font-size: 12px; letter-spacing: .5em; opacity: .75; text-shadow: 0 1px 6px #000; }
-#fps { position: absolute; top: 18px; right: 22px; font-size: 11px; opacity: .4; }
-#speedo { --p: 0; position: absolute; right: 26px; bottom: 22px; width: 150px; height: 150px; border-radius: 50%; display: grid; place-content: center; text-align: center;
-  background: conic-gradient(from 225deg, var(--amber) calc(var(--p) * 270deg), rgba(255,255,255,.12) 0 270deg, transparent 0); }
-#speedo::before { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: radial-gradient(circle, rgba(5,8,16,.72), rgba(5,8,16,.5)); }
-#speedo > * { position: relative; }
-#speedo b { font-size: 44px; font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; }
-#speedo span { font-size: 10px; letter-spacing: .3em; opacity: .7; }
-#dist { font-size: 12px; opacity: .8; margin-top: 4px; }
-#status { position: absolute; right: 190px; bottom: 40px; color: var(--cyan); letter-spacing: .3em; font-size: 12px; text-shadow: 0 0 8px rgba(111, 211, 255, .6); white-space: pre; }
+#fps { position: absolute; top: 18px; right: 22px; font-size: 11px; opacity: .35; }
+#speedo { --p: 0; position: absolute; right: 30px; bottom: 26px; text-align: right; text-shadow: 0 1px 10px rgba(0,0,0,.45); }
+#speedo::after { content: ""; display: block; height: 3px; width: 150px; margin-top: 8px; border-radius: 3px; background: linear-gradient(90deg, #fff calc(var(--p) * 100%), rgba(255,255,255,.28) 0); }
+#speedo b { font-size: 52px; font-weight: 250; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+#speedo span { font-size: 11px; letter-spacing: .12em; opacity: .85; margin-left: 6px; }
+#dist { font-size: 12px; opacity: .85; margin-top: 2px; }
+#status { position: absolute; right: 30px; bottom: 122px; letter-spacing: .14em; font-size: 12px; text-shadow: 0 1px 8px rgba(0,0,0,.5); white-space: pre; }
 #hint { position: absolute; left: 22px; bottom: 22px; font-size: 12px; line-height: 1.8; opacity: 0; transition: opacity 1s; background: var(--glass); padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); }
 #hint.show { opacity: .9; }
 #hint kbd { background: rgba(255,255,255,.12); border-radius: 4px; padding: 1px 6px; font-family: inherit; font-size: 11px; }
@@ -101,7 +99,7 @@ h1, h3 { margin: 0; font-weight: 700; letter-spacing: 0.32em; text-transform: up
 <div id="menu" class="hidden">
   <header>
     <h1>Speeder<span>Roads</span></h1>
-    <p>Climb into a speeder and ride forever. Desert moisture farms, forest moons, ice outposts and lava mining colonies roll by while ships streak overhead. No goals, no timers: just the lane, the music and the horizon.</p>
+    <p>Drift through canyon deserts, fir forests, snowfields and rose-coloured flats while small towns and slow traffic roll by. No goals, no timers. Just the lane, the music and the horizon.</p>
   </header>
   <div id="planets" class="cards"></div>
   <div class="row">

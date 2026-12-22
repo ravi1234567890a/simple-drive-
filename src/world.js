@@ -5,13 +5,13 @@ import { makeHeightFn } from './biomes.js';
 import { Road, ROAD_HALF, SHOULDER, CORE, BLEND, DS, MAXWIDE } from './road.js';
 import { makeTerrainMaterial, makeRoadMaterial, makeLiquidMaterial } from './materials.js';
 import { MaterialBank } from './assets.js';
+import { patch } from './look.js';
 import { mulberry32, hash2, smoothstep } from './noise.js';
 
 const CS = 256;
 const SEGS = [64, 32, 16, 8];
 const BLOCK = 64;
 const WRAP = 4096;
-const HI_DIST = 230; // vegetation closer than this uses the full-detail model
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
 
@@ -23,11 +23,11 @@ export class World {
     this.road.onExtend = (a, b, c, d) => this._dirtyRect(a, b, c, d);
     this.group = new THREE.Group();
     scene.add(this.group);
-    this.bank = new MaterialBank();
+    this.bank = new MaterialBank(T);
     this.terrainMat = makeTerrainMaterial(planet, T);
     this.roadMat = makeRoadMaterial(planet, T, ROAD_HALF / (ROAD_HALF + SHOULDER));
-    this.glowMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(planet.marker).multiplyScalar(1.6), toneMapped: false });
-    this.postMat = new THREE.MeshLambertMaterial({ color: 0x5c5a58 });
+    this.glowMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(planet.marker).multiplyScalar(1.6), toneMapped: false, fog: false });
+    this.postMat = patch(new THREE.MeshLambertMaterial({ color: 0xb9b0a4 }), null, 'std');
     this.postGeo = new THREE.CylinderGeometry(0.09, 0.13, 1.7, 6).translate(0, 0.85, 0);
     this.lightGeo = new THREE.SphereGeometry(0.17, 8, 6).translate(0, 1.8, 0);
     this.chunks = new Map();
@@ -102,8 +102,6 @@ export class World {
       ch.want.near = ch.d < o.detail;
       if (ch.has.near && ch.d > o.detail + 80) this._dropLayer(ch, 'near');
       if (ch.has.mid && ch.d > o.props + 120) this._dropLayer(ch, 'mid');
-      // swap vegetation detail level
-      if (ch.has.mid && ch.layers.mid && ((ch.layers.mid.lo && ch.d < HI_DIST - 40) || (!ch.layers.mid.lo && ch.d > HI_DIST + 40))) this._dropLayer(ch, 'mid');
     }
     this._updateBlocks(riderIdx);
     this._updateTowns(riderIdx);
@@ -261,7 +259,6 @@ export class World {
     const colliders = [];
     const area = (CS * CS) / 1e6;
     const water = pl.terrain.water ? pl.terrain.level : null;
-    const lo = layer === 'mid' && ch.d > HI_DIST;
     let work = 0;
     for (let ti = 0; ti < types.length; ti++) {
       const t = types[ti];
@@ -269,16 +266,30 @@ export class World {
       const dens = t.layer === 'near' ? this.opts.density : Math.min(1, this.opts.density + 0.25);
       const expected = t.density * area * dens;
       let count = Math.floor(expected) + (rng() < expected % 1 ? 1 : 0);
-      const P = t.m.map(() => []);
+      // verge plants hug the lane, where you actually see them
+      const spots = [];
+      if (t.verge) for (const k of list) {
+        const px = road.x[k], pz = road.z[k];
+        if (px < ch.ox - 45 || px > ch.ox + CS + 45 || pz < ch.oz - 45 || pz > ch.oz + CS + 45) continue;
+        const vr = mulberry32(hash2(k, pl.props.indexOf(t), this.seed)), nn = t.verge * this.opts.density, h = road.hd[k];
+        for (let i = 0; i < nn; i++) {
+          const o = (t.clear + (t.reach || 34) * Math.pow(vr(), 1.8)) * (vr() < 0.5 ? -1 : 1), f = (vr() - 0.5) * DS;
+          const x = px + Math.cos(h) * o + Math.sin(h) * f, z = pz + Math.sin(h) * o - Math.cos(h) * f;
+          if (x >= ch.ox && x < ch.ox + CS && z >= ch.oz && z < ch.oz + CS) spots.push(x, z);
+        }
+      }
+      const base = count; count += spots.length / 2;
+      const P = t.m.map(() => []), fav = Math.floor(rng() * t.m.length);
       let gx = 0, gz = 0, gleft = 0;
       for (let k = 0; k < count; k++) {
         let x, z;
-        if (gleft > 0) { gleft--; x = gx + (rng() - 0.5) * 60; z = gz + (rng() - 0.5) * 60; }
+        if (k >= base && !gleft) { x = spots[(k - base) * 2]; z = spots[(k - base) * 2 + 1]; if (x === undefined) break; }
+        else if (gleft > 0) { gleft--; x = gx + (rng() - 0.5) * 60; z = gz + (rng() - 0.5) * 60; }
         else { x = ch.ox + rng() * CS; z = ch.oz + rng() * CS; if (t.groups) { gx = x; gz = z; gleft = 1 + Math.floor(rng() * t.groups); count += gleft; } }
-        const vi = Math.floor(rng() * t.m.length);
+        const vi = t.layer !== 'near' && t.m.length > 2 && rng() < 0.75 ? fav : Math.floor(rng() * t.m.length);
         const yaw = rng() * Math.PI * 2, r1 = rng(), r2 = rng(), r3 = rng(), r4 = rng();
         if (x < ch.ox || x >= ch.ox + CS || z < ch.oz || z >= ch.oz + CS) continue;
-        if (t.accept && r1 > t.accept(mask(x, z))) continue;
+        if (t.accept && r1 > t.accept(mask(x, z), 0.5 + 0.7 * this.road.n.noise(x * 0.021, z * 0.021))) continue; // patches, not an even sprinkle
         const nr = list.length ? road.nearestIn(x, z, list) : { d: 1e9, i: -1 };
         if (nr.d < t.clear) continue;
         if (nr.i >= 0 && road.wide[nr.i] > 1 && nr.d < CORE + road.wide[nr.i] + 12) continue; // keep towns clear
@@ -294,30 +305,41 @@ export class World {
         const hgt = t.h[0] + (t.h[1] - t.h[0]) * Math.pow(r2, 1.5);
         const s = hgt / Math.max(0.01, md.size.y);
         const tilt = t.tilt || 0;
-        P[vi].push({ x, y: y - (t.sink || 0) * hgt, z, s, yaw, tx: (r3 - 0.5) * tilt, tz: (r4 - 0.5) * tilt, b: 0.85 + r3 * 0.25 });
+        let yb = y;
+        if (t.col && hgt > 0.8) { // big rocks sit on the lowest ground under them, and never hang off cliffs
+          const rr = 0.38 * Math.max(md.size.x, md.size.z) * s; let hi = y;
+          for (let q = 0; q < 4; q++) { const qx = x + (q < 2 ? (q ? rr : -rr) : 0), qz = z + (q > 1 ? (q > 2 ? rr : -rr) : 0), qh = list.length ? road.heightWith(qx, qz, H(qx, qz), road.nearestIn(qx, qz, list)) : H(qx, qz); if (qh < yb) yb = qh; if (qh > hi) hi = qh; }
+          if (hi - yb > hgt * 0.6 || (water !== null && yb < water + 0.3)) continue;
+        }
+        P[vi].push({ x, y: yb - (t.sink || 0) * hgt, z, s, yaw, tx: (r3 - 0.5) * tilt, tz: (r4 - 0.5) * tilt, b: 0.85 + r3 * 0.25 });
         if (t.collide) colliders.push({ x, z, r: t.collide * Math.max(md.size.x, md.size.z) * s + 0.3 });
         if ((++work & 63) === 0) yield;
       }
       for (let vi = 0; vi < t.m.length; vi++) {
         if (!P[vi].length) continue;
-        const md = (lo && t.lo && this.models[t.m[vi] + '_lo']) || this.models[t.m[vi]];
-        const base = this.models[t.m[vi]];
-        const ys = base.size.y / Math.max(0.01, md.size.y);
-        this._instances(group, md, P[vi], t.tint, ch.ox, ch.oz, ys, layer !== 'near');
+        this._instances(group, this.models[t.m[vi]], P[vi], t, ch.ox, ch.oz, layer);
       }
       yield;
     }
     group.matrixAutoUpdate = false; group.updateMatrix();
     this.group.add(group);
     if (ch.layers[layer]) this._dropLayer(ch, layer);
-    ch.layers[layer] = { group, colliders, lo };
+    ch.layers[layer] = { group, colliders };
     ch.has[layer] = true;
   }
 
-  _instances(group, md, list, tint, ox, oz, ys = 1, shadow = true) {
-    const base = new THREE.Color(tint || '#ffffff');
+  // t: { tint } plain multiply, { col } scale a scan's photo to this colour, { bright, frost } for plants
+  _instances(group, md, list, t, ox, oz, layer) {
+    const base = new THREE.Color(t.tint || '#ffffff'), ys = 1, shadow = layer !== 'near';
+    if (t.col) {
+      const g = md.avg || (md.avg = imgAvg(md.parts[0].map)), c = _c.set(t.col);
+      base.setRGB(Math.min(6, c.r / g[0]), Math.min(6, c.g / g[1]), Math.min(6, c.b / g[2]));
+      base.lerp(_c.setScalar((base.r + base.g + base.b) / 3), 0.25);
+    }
+    if (t.bright) base.setScalar(t.bright);
+    if (t.frost) { base.b *= 1 + t.frost * 1.6; base.r *= 1 + t.frost * 0.5; base.g *= 1 + t.frost * 0.5; }
     for (const part of md.parts) {
-      const im = new THREE.InstancedMesh(part.geometry, this.bank.get(part), list.length);
+      const im = new THREE.InstancedMesh(part.geometry, this.bank.get(part, layer === 'near'), list.length);
       im.userData.shared = true;
       for (let k = 0; k < list.length; k++) {
         const p = list[k];
@@ -333,7 +355,7 @@ export class World {
       if (im.instanceColor) im.instanceColor.needsUpdate = true;
       im.computeBoundingSphere();
       im.castShadow = this.opts.shadows && shadow;
-      im.receiveShadow = this.opts.shadows;
+      im.receiveShadow = this.opts.shadows && !part.veg;
       im.matrixAutoUpdate = false; im.updateMatrix();
       group.add(im);
     }
@@ -391,6 +413,10 @@ export class World {
         const off = (ROAD_HALF + 12 + rng() * 28) * side;
         const p = at(i, off);
         add(key, p.x, p.y, p.z, -p.h + (side > 0 ? -Math.PI / 2 : Math.PI / 2) + (rng() - 0.5) * 0.6, houseH(key) * (0.85 + rng() * 0.3));
+        if (rng() < 0.75) { // a bit of green next to the houses
+          const pk = T.plants[Math.floor(rng() * T.plants.length)], q = at(i + (rng() - 0.5) * 5, off - side * (6 + rng() * 5));
+          add(pk, q.x, q.y, q.z, rng() * 6.28, /lucida/.test(pk) ? 1.6 : 4 + rng() * 4, { collide: false });
+        }
         for (let c = 0; c < 1 + Math.floor(rng() * 3); c++) {
           const ck = T.clutter[Math.floor(rng() * T.clutter.length)];
           const q = at(i + (rng() - 0.5) * 4, off + (rng() - 0.5) * 16 - side * 4);
@@ -400,7 +426,7 @@ export class World {
         if (rng() < 0.35) {
           const pk = T.parked[Math.floor(rng() * T.parked.length)];
           const q = at(i + 2, (ROAD_HALF + 5 + rng() * 3) * side);
-          add(pk, q.x, q.y + 0.6, q.z, -q.h + (rng() - 0.5) * 0.8 + (rng() < 0.5 ? Math.PI : 0), pk.startsWith('qs_rover') ? 2.6 : 1.5, { collide: false });
+          const md = this.models[pk]; if (md) add(pk, q.x, q.y + 0.35, q.z, -q.h + (rng() - 0.5) * 0.8 + (rng() < 0.5 ? Math.PI : 0), md.size.y * (6 / Math.max(md.size.x, md.size.z)), { collide: false });
         }
       }
     }
@@ -414,14 +440,14 @@ export class World {
     }
     for (const gi of [t.i0 + 14, t.i1 - 14]) { // town gates the lane passes through
       const p = at(gi, 0);
-      add(T.gate, p.x, p.y - 0.4, p.z, Math.PI - p.h, 19, { collide: false });
-      for (const s of [-1, 1]) { const q = at(gi, s * 9.6); colliders.push({ x: q.x, z: q.z, r: 1.2 }); }
+      add(T.gate, p.x, p.y - 10.6, p.z, Math.PI - p.h, 32, { collide: false });
+      for (const s of [-1, 1]) { const q = at(gi, s * 10.4); colliders.push({ x: q.x, z: q.z, r: 2 }); }
     }
     const group = new THREE.Group();
     group.position.set(ox, 0, oz);
     for (const [key, list] of byKey) {
       const isBuilding = !T.parked.includes(key) && !T.port.slice(1).includes(key);
-      this._instances(group, this.models[key], list, isBuilding ? T.tint : '#ffffff', ox, oz, 1, true);
+      this._instances(group, this.models[key], list, key.startsWith('v_') ? { bright: 1.7 } : { tint: isBuilding ? T.tint : '#ffffff' }, ox, oz, 'mid');
     }
     group.updateMatrixWorld(true);
     this.group.add(group);
@@ -528,4 +554,13 @@ export class World {
     for (const t of this.towns.values()) test(t.colliders);
     return best;
   }
+}
+
+// average linear colour of a scan's texture (used to match rocks to the ground they sit on)
+function imgAvg(map) {
+  const c = document.createElement('canvas'); c.width = c.height = 24;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(map.image, 0, 0, 24, 24);
+  const d = g.getImageData(0, 0, 24, 24).data, s = [0, 0, 0]; let n = 0;
+  for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 24) { n++; for (let k = 0; k < 3; k++) s[k] += Math.pow(d[i + k] / 255, 2.2); }
+  return s.map((v) => Math.max(0.02, v / Math.max(1, n)));
 }

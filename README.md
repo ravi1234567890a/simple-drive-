@@ -1,15 +1,15 @@
 # Speeder Roads
 
-A cozy, endless hover-speeder ride across a galaxy of planets. It's a fan project inspired by Star Wars and by [Slow Roads](https://slowroads.io), and it runs in the browser on Chromebooks.
+A cozy, endless hover-speeder ride across five planets. It runs in the browser and is built with Chromebooks in mind. There are no goals or timers: just the lane, the music and the horizon.
 
-You ride past desert moisture farms and dome villages, through spaceports, across forest moons, frozen outposts and lava mining colonies. Other speeders share the lane and starships streak overhead. There are no goals or timers: just the lane, the music and the horizon.
-
-All textures, skies, 3D models and music are free CC0 assets downloaded from the web (see [CREDITS.md](CREDITS.md)). The game doesn't generate its own textures.
+It's an original game with a space-western mood, and the pacing takes after [Slow Roads](https://slowroads.io). The planets, towns and speeders are its own, and it contains no Star Wars or Lucasfilm assets.
 
 ## Play
 
-- **Online:** turn on GitHub Pages (Settings → Pages → Deploy from branch → `main` / root). Then open `https://<your-username>.github.io/simple-drive-/`.
-- **Offline:** download the repo (Code → Download ZIP), unzip it and open `index.html` in Chrome. `assets-pack.js` carries the textures and models, so this works straight from a Chromebook's Files app. Music plays from the `assets/music` folder.
+- **Online:** turn on GitHub Pages (Settings → Pages → Deploy from a branch → `main` / root), then open `https://ravi1234567890a.github.io/simple-drive-/`.
+- **Offline:** Code → Download ZIP, unzip everything, then open `index.html` in Chrome.
+
+If it feels slow, set Graphics to **Low** in the menu. **Auto** adjusts by itself.
 
 ## Controls
 
@@ -18,7 +18,7 @@ All textures, skies, 3D models and music are free CC0 assets downloaded from the
 | Accelerate / brake | W / S or ↑ / ↓ | RT / LT | ▲ / ▼ |
 | Steer | A / D or ← / → | Left stick | ◀ / ▶ |
 | Boost / hop | Shift / Space | A / B | ⚡ |
-| Cruise control (rides the lane for you, follows traffic) | T | X | A |
+| Cruise control | T | X | A |
 | Change camera | C | Y | ◉ |
 | Look around | drag the mouse | right stick | |
 | Sky: dawn / day / sunset / night | Q / E (N = night) | | |
@@ -30,37 +30,22 @@ All textures, skies, 3D models and music are free CC0 assets downloaded from the
 
 ## Planets
 
-- **Tashari:** a desert world with twin suns. It has dome homesteads, moisture towers, wrecked starships, giant bones, rock spires, and towns with spaceports.
-- **Verdaan:** a forest moon with tall forests and lakes under a ringed gas giant.
-- **Kryos:** an ice world with frozen lakes, snowy pines, ice crystal spires and hangar outposts.
-- **Ashfall:** a volcanic world. Causeways with glowing edges cross lava, past mining colonies.
-- **Saltreach:** white salt flats over red soil, with lonely outposts and a red trail behind you.
-- **Galaxy Tour:** jumps through hyperspace to a new planet every 15 km.
+- **Tashari:** honey-coloured canyon desert under two pale moons.
+- **Verdaan:** a forest moon with tall firs, ferny verges and lakes.
+- **Kryos:** snowfields, frozen lakes and dark firs.
+- **Ashfall:** basalt plains with slow rivers of lava.
+- **Coralline:** rose-coloured flats and wind-carved stone.
+- **Galaxy Tour:** jumps to a new planet every 15 km.
 
-## What Slow Roads taught us, and what we added
-
-From the Slow Roads developer's write-ups:
-- The road is planned far ahead, and detail is concentrated in a corridor along it.
-- Real photo textures are blended in one ground shader, and scenery is instanced.
-- The UI is minimal, with autodrive and sky presets.
-- Performance comes first, with adaptive quality settings.
-
-What we added:
-- Traffic in both directions. Its density can be changed or turned off, and speeders slow down in towns.
-- Ships flying overhead.
-- Towns and spaceports along the lane. Slow Roads has none.
-- A music radio.
-- Hyperspace jumps between planets.
+Small towns sit along every lane, with traffic in both directions and ships overhead.
 
 ## Build from source
 
 ```bash
 npm install
-npm run build          # bundles src/ into game.js and packs assets into assets-pack.js
+npm run build   # bundles src/ into game.js and packs assets into assets-pack.js
 ```
 
-To re-download and re-process the original assets: run `tools/fetch-assets.sh`, then `python3 tools/process_images.py _src` and `node tools/process-models.mjs _src`. The model processing needs `npm i -D @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer draco3dgltf sharp`.
+`tools/asset-prep/` holds the scripts that prepared the downloaded assets. They're kept for reference: their folder paths need editing before they'll run elsewhere. You don't need them to build the game.
 
-## Note
-
-This is a free, non-commercial fan project. Star Wars is a trademark of Lucasfilm Ltd. This project isn't affiliated with or endorsed by Lucasfilm or Disney. It uses no Lucasfilm assets: the ships, vehicles, buildings and worlds are CC0 community models in a Star Wars–like style.
+Sources and licences for every asset are in [CREDITS.md](CREDITS.md).

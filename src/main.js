@@ -12,25 +12,26 @@ import { Traffic } from './traffic.js';
 import { Audio, TRACKS } from './audio.js';
 import { Input } from './input.js';
 import { hashStr } from './noise.js';
+import { LOOK } from './look.js';
 
 const QUALITY = {
   low: { pr: 1.0, view: 950, lod0: 190, lod1: 430, lod2: 760, props: 420, detail: 130, density: 0.5, shadows: false, weather: 900, shadowMap: 0, shadowSize: 0, budget: 4, cars: 5, ships: 2 },
-  medium: { pr: 1.25, view: 1350, lod0: 240, lod1: 600, lod2: 1050, props: 560, detail: 200, density: 0.8, shadows: true, weather: 1800, shadowMap: 1024, shadowSize: 60, budget: 5, cars: 9, ships: 4 },
+  medium: { pr: 1.25, view: 1350, lod0: 240, lod1: 600, lod2: 1050, props: 560, detail: 200, density: 0.8, shadows: true, weather: 1800, shadowMap: 1536, shadowSize: 70, budget: 5, cars: 9, ships: 4 },
   high: { pr: 2.0, view: 1900, lod0: 300, lod1: 760, lod2: 1400, props: 800, detail: 280, density: 1, shadows: true, weather: 3000, shadowMap: 2048, shadowSize: 100, budget: 6, cars: 14, ships: 6 },
 };
 const CURVES = { straight: 0.25, flowing: 0.6, twisty: 1.0 };
 
 const $ = (id) => document.getElementById(id);
 const store = {
-  load() { try { return JSON.parse(localStorage.getItem('speederroads2') || '{}'); } catch (e) { return {}; } },
-  save(s) { try { localStorage.setItem('speederroads2', JSON.stringify(s)); } catch (e) { /* storage may be blocked */ } },
+  load() { try { return JSON.parse(localStorage.getItem('speederroads3') || '{}'); } catch (e) { return {}; } },
+  save(s) { try { localStorage.setItem('speederroads3', JSON.stringify(s)); } catch (e) { /* storage may be blocked */ } },
 };
 const weakDevice = (navigator.deviceMemory || 8) <= 4 && (navigator.hardwareConcurrency || 8) <= 4;
-const S = Object.assign({ planet: 'tashari', vehicle: 'kenney_craft-speedera', paint: 'sand', curve: 'flowing', quality: 'auto', seed: String(Math.floor(Math.random() * 99999)),
-  music: 0.5, sfx: 0.8, sky: 'day', cycle: false, weather: 0.4, cruise: 0.75, traffic: 1, tour: false }, store.load());
+const S = Object.assign({ planet: 'tashari', vehicle: 'ship_executioner', paint: 'ember', curve: 'flowing', quality: 'auto', seed: String(Math.floor(Math.random() * 99999)),
+  music: 0.5, sfx: 0.8, sky: 'day', cycle: false, weather: 0.25, cruise: 0.75, traffic: 1, tour: false }, store.load());
 delete S._autoQ;
 S._autoQ = weakDevice ? 'low' : 'medium';
-if (!VEHICLES[S.vehicle]) S.vehicle = 'kenney_craft-speedera';
+if (!VEHICLES[S.vehicle]) S.vehicle = 'ship_executioner';
 for (const part of location.hash.slice(1).split('&')) {
   const [k, v] = part.split('=');
   if (k === 'planet' && v) S.planet = v;
@@ -44,7 +45,7 @@ const qualityPreset = () => QUALITY[S.quality === 'auto' ? S._autoQ : S.quality]
 // ---------- renderer ----------
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: qualityPreset() !== QUALITY.low, powerPreference: 'high-performance', stencil: false });
-renderer.toneMapping = THREE.NoToneMapping; // the sky photos are already tone-mapped; keep land and sky consistent
+renderer.toneMapping = THREE.CustomToneMapping; // see look.js
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -91,8 +92,10 @@ async function buildWorld(planet, keepIdx, keepSpeed) {
   if (world) world.dispose();
   if (traffic) traffic.dispose();
   currentPlanet = planet;
+  LOOK.uDetail.value = q.detail + 60;
   camera.far = q.view * 1.15 + 300; camera.updateProjectionMatrix();
   await env.setPlanet(planet, S.sky);
+  vehicle.mapShadow = q.shadows;
   env.setShadows(q.shadows, q.shadowSize, q.shadowMap);
   world = new World(scene, T, models, planet, seedNum() + PLANETS.indexOf(planet) * 7,
     { view: q.view, lod0: q.lod0, lod1: q.lod1, lod2: q.lod2, props: q.props, detail: q.detail, density: q.density, shadows: q.shadows, curviness: CURVES[S.curve] });
@@ -142,8 +145,7 @@ function buildMenu() {
   for (const p of all) {
     const b = document.createElement('button');
     b.className = 'card' + (S.planet === p.id ? ' on' : '');
-    const thumb = p.id === 'tour' ? `<i style="background-image:url(${skyFile('moonless_night')})"></i><i style="background:#0b0d14"></i>`
-      : `<i style="background-image:url(${skyFile(p.skies.day)})"></i><i style="background-image:url(${texFile(p.tex.g1)})"></i>`;
+    const thumb = `<i style="background-image:url(${assetUrl('thumbs/' + p.id + '.webp')})"></i>`;
     b.innerHTML = `<div class="thumb">${thumb}</div><b>${p.name}</b><small>${p.kind}</small><em>${p.blurb}</em>`;
     b.onclick = () => {
       S.planet = p.id; S.tour = p.id === 'tour'; store.save(S); buildMenu();
@@ -157,7 +159,7 @@ function buildMenu() {
   for (const p of PAINTS) {
     const b = document.createElement('button');
     b.className = 'sw' + (S.paint === p.id ? ' on' : ''); b.title = p.name;
-    b.style.background = `linear-gradient(135deg, ${p.p.metal} 55%, ${p.p.metalRed} 55%)`;
+    b.style.background = `linear-gradient(135deg, ${p.hull} 50%, ${p.trim} 50%)`;
     b.onclick = () => { S.paint = p.id; store.save(S); vehicle.setType(S.vehicle, p.id); buildMenu(); };
     sw.appendChild(b);
   }
@@ -165,8 +167,6 @@ function buildMenu() {
   seg('quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Med'], ['high', 'High']], S.quality, (v) => { S.quality = v; applySize(); rebuildSame(true); });
   $('seed').value = S.seed;
 }
-const skyFile = (n) => assetUrl(A.manifest.sky[n].file);
-const texFile = (n) => assetUrl(`tex/${n}.webp`);
 function seg(id, opts, cur, fn) {
   const el = $(id); el.innerHTML = '';
   for (const [v, label] of opts) {
@@ -265,6 +265,11 @@ function frame(now) {
   const dt = Math.min(0.1, rawDt);
   last = now;
   if (!world || state === 'loading') return;
+  tuneQuality(rawDt); // before drawing: resizing the canvas clears it
+  step(dt, true);
+}
+
+function step(dt, draw) {
   simTime += dt;
   input.poll();
   if (input.dragDX || input.dragDY) { rig.drag(input.dragDX, input.dragDY); input.dragDX = input.dragDY = 0; }
@@ -298,7 +303,10 @@ function frame(now) {
     $('status').textContent = (autopilot.on ? 'CRUISE  ' : '') + (vehicle.boosting ? 'BOOST' : '');
     $('speedo').style.setProperty('--p', Math.min(1, vehicle.speed / vehicle.spec.boost).toFixed(3));
   }
-  renderer.render(scene, camera);
+  if (draw) renderer.render(scene, camera);
+}
+
+function tuneQuality(rawDt) {
   fpsAcc += Math.min(rawDt, 0.5); fpsN++; fpsT += rawDt;
   if (fpsT > 1.0) {
     const avg = fpsAcc / fpsN;
@@ -319,9 +327,10 @@ function frame(now) {
     setMsg('Loading assets…');
     await loadManifest();
     const [spark1, circle, snowflake1, perlin, water_normal, ice] = await Promise.all([fxTexture('spark1'), fxTexture('circle'), fxTexture('snowflake1'), fxTexture('perlin'), texture('water_normal'), texture('ice')]);
+    const [plaster, metal] = await Promise.all([texture('white_plaster_rough_01'), texture('metal_plate_02')]);
     sprites = { spark1, circle, snowflake1 };
     perlin.wrapS = perlin.wrapT = THREE.RepeatWrapping;
-    shared = { perlin, water_normal, ice };
+    shared = { perlin, water_normal, ice, plaster, metal };
     await vehicle.init(S.quality === 'low' ? 'low' : 'med');
     await vehicle.setType(S.vehicle, S.paint);
     weather = new Weather(scene, qualityPreset().weather, sprites);
@@ -334,7 +343,7 @@ function frame(now) {
     buildMenu(); buildPause();
     $('menu').classList.remove('hidden');
     state = 'menu';
-    window.__game = { world: () => world, vehicle: () => vehicle, traffic: () => traffic, env, rig, renderer, S, jumpTo, PLANETS, startRide, autopilot, camera, scene, setSky, TRACKS };
+    window.__game = { step, world: () => world, vehicle: () => vehicle, traffic: () => traffic, env, rig, renderer, S, jumpTo, PLANETS, startRide, autopilot, camera, scene, setSky, TRACKS };
   } catch (err) {
     console.error(err);
     setMsg('Could not start: ' + (err && err.message ? err.message : err));

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { patch } from './look.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // When index.html is opened from disk (file://) the browser blocks fetch(), so build.mjs
@@ -38,7 +39,7 @@ export async function texture(name) {
   return A.tex[name];
 }
 export async function skyTexture(name) {
-  if (!A.sky[name]) A.sky[name] = loadTex(A.manifest.sky[name].file, { repeat: false }).then((t) => { t.wrapS = THREE.RepeatWrapping; return t; });
+  if (!A.sky[name]) A.sky[name] = loadTex(name === 'moon' ? 'sky/moon.jpg' : A.manifest.sky[name].file, { repeat: false }).then((t) => { t.wrapS = THREE.RepeatWrapping; if (name !== 'moon') { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } return t; });
   return A.sky[name];
 }
 export async function fxTexture(name) {
@@ -108,12 +109,43 @@ function bake(gltf, palette) {
   return { parts, size };
 }
 
+// Plants and trees: sprites rendered from photo-scanned models, shown on 2-3 crossed cards.
+async function sprite(key) {
+  const n = key.slice(2), v = A.manifest.veg[n];
+  const map = await loadTex(`veg/${n}.webp`, { repeat: false });
+  const geos = [];
+  // grasses become a loose clump of five tufts, everything else is a single plant
+  const clump = /grass|dryg/.test(n) ? [[0, 0, 1], [0.75, 0.3, 0.8], [-0.6, 0.65, 0.9], [-0.45, -0.8, 0.75], [0.5, -0.65, 0.95]] : [[0, 0, 1]];
+  for (const [ox, oz, k] of clump) for (let i = 0; i < v.v; i++) {
+    const a = (i * Math.PI) / v.v + ox * 2, w = (v.w[i] / 2) * k, c = Math.cos(a), s = Math.sin(a), h = v.h * k;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([-w * c, 0, w * s, w * c, 0, -w * s, w * c, h, -w * s, -w * c, h, w * s], 3));
+    g.translate(ox * v.h * 1.3, 0, oz * v.h * 1.3);
+    g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
+    const u0 = (i + 0.004) / v.v, u1 = (i + 0.996) / v.v;
+    g.setAttribute('uv', new THREE.Float32BufferAttribute([u0, 0, u1, 0, u1, 1, u0, 1], 2));
+    g.setAttribute('color', new THREE.Float32BufferAttribute([0.62, 0.62, 0.62, 0.62, 0.62, 0.62, 1.12, 1.12, 1.12, 1.12, 1.12, 1.12], 3));
+    g.setIndex([0, 1, 2, 0, 2, 3]);
+    geos.push(g);
+  }
+  const geometry = mergeGeometries(geos, false); geometry.computeBoundingSphere();
+  return { parts: [{ geometry, map, veg: true, h: v.h, gain: v.avg }], size: new THREE.Vector3(Math.max(...v.w), v.h, Math.max(...v.w)) };
+}
+
+const PLASTER = /^qs_(house|base|building|geodesic)/, METAL = /^kenney_(hangar|structure|gate|machine|satellite|supports|barrels)/;
+
 // key -> Promise<{parts, size}>; palette lets a planet recolour Kenney's named materials
 export function model(key, palette) {
+  if (key.startsWith('v_')) return A.models[key] || (A.models[key] = sprite(key));
   const id = key + (palette ? '|' + palette.__id : '');
   if (!A.models[id]) {
     A.models[id] = new Promise((resolve, reject) => {
-      gltfLoader.load(assetUrl(`models/${key}.glb`), (g) => resolve(bake(g, palette)), undefined, () => reject(new Error('Could not load model ' + key)));
+      gltfLoader.load(assetUrl(`models/${key}.glb`), (g) => {
+        const md = bake(g, palette);
+        const detail = PLASTER.test(key) ? 'plaster' : METAL.test(key) ? 'metal' : null;
+        for (const p of md.parts) { p.detail = detail; p.ship = key.startsWith('ship_'); }
+        resolve(md);
+      }, undefined, () => reject(new Error('Could not load model ' + key)));
     });
   }
   return A.models[id];
@@ -129,14 +161,70 @@ export async function preload(keys, palette, onProgress) {
   return out;
 }
 
-// Materials shared per world: one vertex-colour material, plus one per texture atlas.
+// Materials shared per world, one per (texture, kind).
+const NORMAL_UP = THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0');
 export class MaterialBank {
-  constructor() { this.vc = new THREE.MeshLambertMaterial({ vertexColors: true }); this.byMap = new Map(); this.extra = []; }
-  get(part) {
-    if (!part.map) return this.vc;
-    let m = this.byMap.get(part.map);
-    if (!m) { m = new THREE.MeshLambertMaterial({ map: part.map, vertexColors: true }); this.byMap.set(part.map, m); }
+  constructor(T) { this.T = T; this.all = new Map(); }
+  get(part, near) {
+    const kind = part.veg ? (near ? 'vegN' : 'veg') : part.detail || 'std';
+    const id = kind + (part.map ? part.map.uuid : '');
+    let m = this.all.get(id);
+    if (!m) { m = this._make(part, kind); this.all.set(id, m); }
     return m;
   }
-  dispose() { this.vc.dispose(); for (const m of this.byMap.values()) m.dispose(); }
+  _make(part, kind) {
+    const o = { vertexColors: true }; if (part.map) o.map = part.map;
+    if (part.veg) {
+      const m = new THREE.MeshLambertMaterial({ ...o, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide, alphaTest: 0.38 });
+      return patch(m, (s) => {
+        s.uniforms.uH = { value: part.h };
+        s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform float uDetail; uniform float uH;')
+          .replace('#include <begin_vertex>', `#include <begin_vertex>
+vec3 ip = ( modelMatrix * instanceMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ) ).xyz;
+float k = position.y / uH;
+float sway = sin( uTime * 1.1 + ip.x * 0.05 + ip.z * 0.04 ) + 0.5 * sin( uTime * 2.7 + ip.x * 0.31 );
+transformed.xz += vec2( sway, sway * 0.6 ) * k * k * uH * ${kind === 'vegN' ? '0.05' : '0.009'};
+${kind === 'vegN' ? 'transformed *= 1.0 - smoothstep( uDetail * 0.72, uDetail, distance( ip.xz, cameraPosition.xz ) );' : ''}`);
+        s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', NORMAL_UP)
+          .replace('#include <alphatest_fragment>', `
+vec3 cn = normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) );
+vec2 tx = vMapUv * vec2( textureSize( map, 0 ) );
+float lod = 0.5 * log2( max( dot( dFdx( tx ), dFdx( tx ) ), dot( dFdy( tx ), dFdy( tx ) ) ) );
+diffuseColor.a *= 1.0 + max( 0.0, lod ) * ${kind === 'vegN' ? '0.75' : '0.3'}; // keep thin leaves solid far away
+diffuseColor.a *= smoothstep( 0.08, 0.38, abs( dot( cn, normalize( vViewPosition ) ) ) ); // hide cards seen edge-on
+#include <alphatest_fragment>`);
+      }, kind);
+    }
+    const m = new THREE.MeshLambertMaterial(o);
+    if (kind === 'std') return patch(m, null, 'std');
+    // buildings: a photo of plaster / plate metal is projected over the simple model
+    const plaster = kind === 'plaster', avg = texAvg(plaster ? 'white_plaster_rough_01' : 'metal_plate_02');
+    return patch(m, (s) => {
+      s.uniforms.tDet = { value: plaster ? this.T.plaster : this.T.metal };
+      s.uniforms.uDet = { value: new THREE.Vector2(0.299 * avg[0] + 0.587 * avg[1] + 0.114 * avg[2], plaster ? 5 : 4) };
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTp; varying vec3 vTn;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTp = ( instanceMatrix * vec4( position, 1.0 ) ).xyz; vTn = normalize( mat3( instanceMatrix ) * normal );');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTp; varying vec3 vTn; uniform sampler2D tDet; uniform vec2 uDet;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+vec3 bw = pow( abs( normalize( vTn ) ), vec3( 4.0 ) ); bw /= bw.x + bw.y + bw.z;
+vec3 dt = texture2D( tDet, vTp.zy / uDet.y ).rgb * bw.x + texture2D( tDet, vTp.xz / uDet.y ).rgb * bw.y + texture2D( tDet, vTp.xy / uDet.y ).rgb * bw.z;
+diffuseColor.rgb *= clamp( mix( 1.0, dot( dt, vec3( 0.299, 0.587, 0.114 ) ) / uDet.x, 0.85 ), 0.35, 1.5 );`);
+    }, 'det');
+  }
+  dispose() { for (const m of this.all.values()) m.dispose(); }
+}
+
+// Textured ships: the orange trim in the photo atlas is swapped for the chosen paint, plus a soft sky rim.
+export function shipMaterial(map, paint) {
+  const m = new THREE.MeshPhongMaterial({ map, vertexColors: true, shininess: 45, specular: 0x4a4a4a });
+  return patch(m, (s) => {
+    s.uniforms.cPaint = { value: new THREE.Color(paint.trim) }; s.uniforms.cHull = { value: new THREE.Color(paint.hull) };
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 cPaint; uniform vec3 cHull;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+float mx = max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ), mn = min( diffuseColor.r, min( diffuseColor.g, diffuseColor.b ) );
+float trim = smoothstep( 0.35, 0.7, ( mx - mn ) / max( mx, 0.02 ) );
+diffuseColor.rgb = mix( pow( vec3( dot( diffuseColor.rgb, vec3( 0.333 ) ) ), vec3( 0.8 ) ) * 2.1 * cHull, cPaint * mx * 2.0, trim );`)
+      .replace('#include <opaque_fragment>', `outgoingLight += uHazeSun * pow( 1.0 - max( dot( normalize( vViewPosition ), normal ), 0.0 ), 3.0 ) * 0.28;
+#include <opaque_fragment>`);
+  }, 'ship');
 }

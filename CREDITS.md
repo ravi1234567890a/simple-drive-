@@ -1,44 +1,37 @@
 # Credits
 
-Every texture, sky, model and music track is a free asset made by other people and downloaded from GitHub mirrors. All of them are CC0 (public domain) except the three.js files, which are MIT-licensed. The game only resizes, compresses or tone-maps them.
+The textures, skies, models and music were all made by other people and downloaded. They are CC0 (public domain), except the three.js files, which are MIT.
 
-## Ground and rock textures: Poly Haven (CC0)
+The game resizes, compresses, recolours and tone-maps them. Two sets of images are derived from them:
 
-These are in `assets/tex/`, resized to 1024 px WebP. Each name links to the Poly Haven texture of the same name: https://polyhaven.com/a/NAME. They were downloaded from the `zuujis-cc0/polyhaven-textures-*` mirrors on GitHub.
+- **Plants and trees** (`assets/veg/`) are pictures rendered from Poly Haven's scanned 3D plants, because the full scans are too heavy for a Chromebook.
+- **Menu thumbnails** (`assets/thumbs/`) are screenshots of the game.
 
-- aerial_sand, dense_sand, cliff_side, rocky_trail_02
-- leafy_grass, rocky_terrain_02, mud_forest, aerial_rocks_02, stony_dirt_path, sparse_grass
-- snow_01, snow_02, rock_boulder_dry
-- burned_ground_01, seaside_rock, dark_rock, dark_rock_02, cracked_red_ground
-- mud_cracked_dry_03, dry_ground_01, red_sand, terrain_red_01
+## Poly Haven (CC0), polyhaven.com
 
-`ice.webp` is ambientCG **Ice002** (CC0), taken from the three.js examples.
+- **Ground, rock, plaster and metal textures:** each file in `assets/tex/` has the same name as its Poly Haven page, `https://polyhaven.com/a/NAME`, except `ice` and `water_normal` (below).
+- **Skies:** the "pure sky" HDRIs, named the same way in `assets/sky/`, except `moon.jpg`.
+- **Rocks, cliffs and dead wood:** `assets/models/ph_*`, simplified from the scans.
+- **Plants and trees:** fir_tree_01, fir_sapling_medium, island_tree_01/02, jacaranda_tree, tree_small_02, quiver_tree_01/02, searsia_lucida, fern_02, shrub_03, grass_medium_01/02, cheiridopsis_succulent, dry_branches_medium_01.
 
-## Skies: Poly Haven HDRIs (CC0)
+Downloaded from the `zuujis-cc0/polyhaven-*` mirrors on GitHub.
 
-These are tone-mapped into `assets/sky/`. They came from the three.js examples and `pmndrs/drei-assets`.
+## ambientCG (CC0)
 
-- quarry_01
-- kiara_1_dawn
-- blouberg_sunrise_2
-- spruit_sunrise
-- rooitou_park
-- dikhololo_night
-- moonless_golf
+- `ice.webp` is Ice002.
 
-## 3D models (CC0)
+## Quaternius (CC0), quaternius.com
 
-These are optimised into `assets/models/`.
+- *Ultimate Spaceships*: the speeders, traffic and ships overhead (`ship_*`).
+- *Ultimate Space Kit*: domes and houses (`qs_*`).
 
-- **Kenney** (kenney.nl), *Space Kit*: speeders, cargo craft, hangars, satellite dishes, crystals, rocks and the gate. Downloaded via `Hidencod/tge-assets`.
-- **Quaternius** (quaternius.com), via `trebeljahr/quaternius-showcase`:
-  - *Ultimate Space Kit*: domes, houses, planets, rovers, alien trees.
-  - *Ultimate Nature Pack*: trees, plants, grass, rocks.
-  - *Ultimate Spaceships Pack*: the starships flying overhead.
+Downloaded via `trebeljahr/quaternius-showcase`.
 
-## Music: OpenGameArt (CC0)
+## Kenney (CC0), kenney.nl
 
-Downloaded via the `zuujis-cc0/opengameart-music-*` mirrors.
+- *Space Kit*: hangars, gate, dishes and machinery (`kenney_*`). Downloaded via `Hidencod/tge-assets`.
+
+## Music, OpenGameArt (CC0)
 
 - "Space Music: Out There" by yd
 - "Calm Track" by pmiller
@@ -47,9 +40,9 @@ Downloaded via the `zuujis-cc0/opengameart-music-*` mirrors.
 
 ## three.js (MIT)
 
-- The three.js library itself is bundled into `game.js`.
-- These files come from its examples: `waternormals.jpg`, the `spark1`, `circle` and `snowflake1` sprites, and the `perlin` noise image.
+- The library is bundled into `game.js`.
+- From its examples: `water_normal`, the small particle sprites, the noise image, and `moon.jpg` (`moon_1024.jpg`, a NASA-based moon map).
 
 ## Sound effects
 
-The engine hum, wind and fly-by whooshes are synthesized live with the Web Audio API.
+Engine hum, wind and fly-bys are synthesized live with the Web Audio API.

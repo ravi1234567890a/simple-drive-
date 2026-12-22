@@ -64,7 +64,7 @@ export class Simplex2 {
   ridged(x, y, oct, lac = 2.0, gain = 0.5) {
     let a = 1, f = 1, s = 0, n = 0, w = 1;
     for (let o = 0; o < oct; o++) {
-      let v = 1 - Math.abs(this.noise(x * f, y * f));
+      let v = this.noise(x * f, y * f); v = 1 - Math.sqrt(v * v + 0.006); // rounded crests
       v *= v; v *= w; w = Math.min(1, v * 1.6);
       s += a * v; n += a; a *= gain; f *= lac;
     }

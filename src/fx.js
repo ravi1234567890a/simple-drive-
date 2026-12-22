@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { clamp } from './noise.js';
 
 const WEATHER = {
-  dust: { n: 1, box: 90, wind: [16, -0.6, 5], size: 0.3, color: '#e4c08c', opacity: 0.32, additive: false },
+  dust: { n: 1, box: 90, wind: [16, -0.6, 5], size: 0.1, color: '#ffe9c8', opacity: 0.22, additive: false },
   snow: { n: 1, box: 70, wind: [1.5, -5, 0.8], size: 0.16, color: '#ffffff', opacity: 0.9, additive: false },
   ash: { n: 1, box: 80, wind: [1.2, -2.2, 0.6], size: 0.16, color: '#8a817c', opacity: 0.75, additive: false, embers: true },
   spores: { n: 0.5, box: 80, wind: [0.4, 0.25, 0.3], size: 0.12, color: '#e9ffb0', opacity: 0.7, additive: true },
@@ -35,8 +35,8 @@ void main(){
   vec3 p = mod( position - uOff + vec3( sin( uTime * 0.7 + aRnd * 40.0 ), cos( uTime * 0.9 + aRnd * 17.0 ), 0.0 ) * 0.6 * aRnd, uBox ) - uBox * 0.5;
   vR = aRnd;
   vec4 mv = modelViewMatrix * vec4( p, 1.0 );
-  vFade = smoothstep( uBox * 0.5, uBox * 0.3, length( p ) );
-  gl_PointSize = uSize * ( 0.6 + aRnd ) * uPx * 420.0 / max( 0.5, -mv.z );
+  vFade = smoothstep( uBox * 0.5, uBox * 0.3, length( p ) ) * smoothstep( 3.0, 9.0, -mv.z );
+  gl_PointSize = min( uSize * ( 0.6 + aRnd ) * uPx * 420.0 / max( 0.5, -mv.z ), 14.0 * uPx );
   gl_Position = projectionMatrix * mv;
 }`,
       fragmentShader: `
@@ -92,14 +92,14 @@ varying float vL; varying vec3 vC;
 void main(){
   vL = aLife; vC = aCol;
   vec4 mv = modelViewMatrix * vec4( position, 1.0 );
-  gl_PointSize = aLife > 0.0 ? aSize * uPx * 380.0 / max( 0.5, -mv.z ) : 0.0;
+  gl_PointSize = aLife > 0.0 ? min( aSize * uPx * 620.0 / max( 0.5, -mv.z ), 150.0 * uPx ) : 0.0; vL *= smoothstep( 2.0, 6.0, -mv.z );
   gl_Position = projectionMatrix * mv;
 }`,
       fragmentShader: `
 uniform float uLight; uniform sampler2D uMap; varying float vL; varying vec3 vC;
 void main(){
-  vec4 tx = texture2D( uMap, gl_PointCoord );
-  float a = tx.a * tx.r * clamp( vL, 0.0, 1.0 ) * 0.5;
+  float rr = length( gl_PointCoord - 0.5 ) * 2.0;
+  float a = ( 1.0 - smoothstep( 0.0, 1.0, rr ) ) * clamp( vL * vL, 0.0, 1.0 ) * 0.16;
   gl_FragColor = vec4( vC * uLight, a );
 }`,
     });
@@ -120,7 +120,7 @@ void main(){
     this.points.position.copy(this.origin);
     const h = v.pos.y - v.groundY;
     const liquid = v.overLiquid;
-    const strong = planet.id === 'saltreach' ? 2.2 : 1;
+    const strong = 1.3;
     const rate = h < 3.2 ? clamp(v.speed / 8, 0, 14) * 4.5 * strong * (1 - h / 3.2) : 0;
     this.acc += rate * dt;
     const fx = Math.sin(v.yaw), fz = -Math.cos(v.yaw);
@@ -169,7 +169,7 @@ export class SpeedLines {
     for (let i = 0; i < n; i++) this.data.push(this._spawn({}, true));
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
-    this.mat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+    this.mat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
     this.lines = new THREE.LineSegments(geo, this.mat);
     this.lines.frustumCulled = false;
     camera.add(this.lines);

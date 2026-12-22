@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { clamp } from './noise.js';
 
-export const CAM_NAMES = ['Chase', 'Low chase', 'Helmet', 'Cinematic'];
+export const CAM_NAMES = ['Chase', 'Low chase', 'Cockpit', 'Cinematic'];
 
 const _v = new THREE.Vector3(), _t = new THREE.Vector3(), _q = new THREE.Quaternion();
 
@@ -25,28 +25,27 @@ export class CameraRig {
     let dy = v.yaw - this.yawS;
     while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
     this.yawS += dy * Math.min(1, dt * (this.first ? 100 : 4.5));
-    const car = true;
-    let fov = 60 + sf * 13 + (v.boosting ? 7 : 0);
+    let fov = 54 + sf * 9 + (v.boosting ? 8 : 0);
     if (this.mode === 0 || this.mode === 1) {
       const low = this.mode === 1;
       const yaw = this.yawS + this.orbYaw;
       const fx = Math.sin(yaw), fz = -Math.cos(yaw);
-      const dist = (car ? 8.6 : 6.4) * (low ? 0.72 : 1) + sf * 1.4;
-      const hgt = (car ? 2.6 : 2.1) * (low ? 0.55 : 1) + this.orbPitch * dist;
+      const dist = (low ? 7.6 : 10.8) + sf * 1.6;
+      const hgt = (low ? 1.7 : 3.5) + this.orbPitch * dist;
       _v.set(v.pos.x - fx * dist, v.pos.y + hgt, v.pos.z - fz * dist);
       const k = this.first ? 1 : 1 - Math.exp(-dt * (low ? 12 : 9));
       this.pos.lerp(_v, k);
       // keep the camera above ground
       const g = world.groundAt(this.pos.x, this.pos.z) + 0.9;
       if (this.pos.y < g) this.pos.y = g;
-      const ahead = 6 * clamp(1 - Math.abs(this.orbYaw) / 1.1, 0, 1);
-      this.look.set(v.pos.x + Math.sin(this.yawS) * ahead, v.pos.y + (low ? 0.6 : 1.0), v.pos.z - Math.cos(this.yawS) * ahead);
+      const ahead = 16 * clamp(1 - Math.abs(this.orbYaw) / 1.1, 0, 1);
+      this.look.set(v.pos.x + Math.sin(this.yawS) * ahead, v.pos.y + (low ? 1.1 : 1.7), v.pos.z - Math.cos(this.yawS) * ahead);
       cam.position.copy(this.pos);
       cam.up.set(0, 1, 0);
       cam.lookAt(this.look);
       cam.rotateZ(-v.roll * 0.18);
     } else if (this.mode === 2) {
-      _v.set(car ? -0.34 : 0, car ? 1.22 : 1.04, car ? 0.12 : -0.12);
+      _v.set(0, 1.5, -0.6);
       v.root.updateMatrixWorld();
       _v.applyMatrix4(v.root.matrixWorld);
       cam.position.copy(_v);

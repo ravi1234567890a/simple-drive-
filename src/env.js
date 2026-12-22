@@ -1,30 +1,22 @@
 // Real photographic skies (Poly Haven HDRIs, tone-mapped), lighting matched to each photo's sun,
-// cross-fading sky presets (dawn / day / sunset / night), twin suns and planets hanging in the sky.
+// cross-fading sky presets (dawn / day / sunset / night), sun glow and moons hanging in the sky.
 import * as THREE from 'three';
-import { makeSkyMaterial } from './materials.js';
-import { A, skyTexture, fxTexture, model, texAvg } from './assets.js';
+import { makeSkyMaterial, makeMoonMaterial } from './materials.js';
+import { A, skyTexture } from './assets.js';
+import { LOOK } from './look.js';
 import { clamp } from './noise.js';
 
 export const PRESETS = ['dawn', 'day', 'sunset', 'night'];
 export const PRESET_LABEL = { dawn: 'Dawn', day: 'Day', sunset: 'Sunset', night: 'Night' };
-const SUN_AZ = { dawn: -0.95, day: 0.85, sunset: 1.05, night: 0.4 }; // where the sun sits relative to the lane
-const LIGHT = {
-  dawn: { sun: 2.0, hemi: 1.0, col: '#ffcfa4', bright: 1.0 },
-  day: { sun: 2.9, hemi: 1.05, col: '#fff2df', bright: 1.0 },
-  sunset: { sun: 2.2, hemi: 0.95, col: '#ffb47e', bright: 1.0 },
-  night: { sun: 0.5, hemi: 0.5, col: '#a8bcff', bright: 1.0 },
+const SUN_AZ = { dawn: -0.62, day: 0.9, sunset: 0.5, night: 0.7 }; // where the sun sits relative to the lane
+const LIGHT = { // sun strength, sky fill, colour, lowest light angle
+  dawn: { sun: 3.3, hemi: 1.75, col: '#ffcf9f', el: 0.36, sky: '#fff0e2' },
+  day: { sun: 3.5, hemi: 1.5, col: '#fff1d8', el: 0.72, sky: '#ffffff' },
+  sunset: { sun: 3.7, hemi: 1.6, col: '#ffad69', el: 0.30, sky: '#ffe3cd' },
+  night: { sun: 0.75, hemi: 0.85, col: '#9db8ff', el: 0.7, sky: '#8fa8ff' },
 };
 
-const _c = new THREE.Color(), _c2 = new THREE.Color();
-
-function imgDir(u, v, out) {
-  const phi = (u - 0.5) * Math.PI * 2, lat = (v - 0.5) * Math.PI;
-  return out.set(Math.cos(lat) * Math.cos(phi), Math.sin(lat), Math.cos(lat) * Math.sin(phi));
-}
-function toWorld(d, yaw, out) {
-  const c = Math.cos(yaw), s = Math.sin(yaw);
-  return out.set(c * d.x + s * d.z, d.y, -s * d.x + c * d.z);
-}
+const _c = new THREE.Color();
 
 export class Env {
   constructor(scene, renderer) {
@@ -45,7 +37,6 @@ export class Env {
     this.day = 1; this.weather = 0; this.preset = 'day';
     this.cur = null; this.next = null; this.fade = 1;
     this.bodies = new THREE.Group(); scene.add(this.bodies);
-    this.sun2 = null;
   }
 
   async setPlanet(planet, preset) {
@@ -53,25 +44,12 @@ export class Env {
     const names = PRESETS.map((p) => planet.skies[p]);
     this.tex = {};
     await Promise.all(names.map(async (n) => { this.tex[n] = await skyTexture(n); }));
-    if (!this.sun2) {
-      const spark = await fxTexture('spark1');
-      this.sun2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: spark, color: 0xffd9a0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false }));
-      this.sun2.renderOrder = -950;
-      this.scene.add(this.sun2);
-    }
-    // planets / moons in the sky (Quaternius CC0 planet models)
-    for (const c of [...this.bodies.children]) this.bodies.remove(c);
-    for (const b of planet.bodies) {
-      const md = await model(b.m);
-      const g = new THREE.Group();
-      for (const part of md.parts) {
-        const mat = new THREE.MeshLambertMaterial({ map: part.map, vertexColors: true, fog: false });
-        const mesh = new THREE.Mesh(part.geometry, mat);
-        mesh.position.y = -md.size.y / 2; mesh.renderOrder = -900; mesh.frustumCulled = false;
-        g.add(mesh);
-      }
-      g.userData = { b, r: Math.max(md.size.x, md.size.y, md.size.z) };
-      g.rotation.set(0.4, b.az, 0.25);
+    // moons (NASA moon photo map, tinted per world)
+    if (!this.moonTex) this.moonTex = await skyTexture('moon');
+    for (const c of [...this.bodies.children]) { this.bodies.remove(c); c.material.dispose(); }
+    for (const b of planet.moons) {
+      const g = new THREE.Mesh(this.moonGeo || (this.moonGeo = new THREE.SphereGeometry(1, 48, 32)), makeMoonMaterial(this.moonTex, b.tint));
+      g.renderOrder = -900; g.frustumCulled = false; g.userData.b = b; g.rotation.set(0.3, b.az * 2 + 1, 0.2);
       this.bodies.add(g);
     }
     this.cur = this._params(preset || this.preset); this.preset = preset || this.preset;
@@ -80,31 +58,25 @@ export class Env {
   }
 
   _params(preset) {
-    const p = this.planet, name = p.skies[preset], m = A.manifest.sky[name];
-    const tint = new THREE.Color(p.skyTint);
-    const d = imgDir(m.sun[0], m.sun[1], new THREE.Vector3());
-    // yaw so the photo's sun sits at the chosen azimuth relative to the lane (lane heads -Z)
-    const phi = Math.atan2(d.z, d.x), A0 = SUN_AZ[preset];
-    const yaw = phi - (A0 - Math.PI / 2);
-    const sunW = toWorld(d, yaw, new THREE.Vector3());
-    const night = m.night;
-    if (night) sunW.set(Math.sin(A0) * 0.7, 0.62, -Math.cos(A0) * 0.7).normalize();
-    const L = LIGHT[preset];
-    const fog = new THREE.Color(...m.horizon).multiply(tint);
-    const zen = new THREE.Color(...m.zenith); const zm = Math.max(zen.r, zen.g, zen.b, 0.01); zen.multiplyScalar(1 / zm).multiply(tint);
-    const gnd = new THREE.Color(...texAvg(p.tex.g1)).multiply(new THREE.Color(p.tint.g1));
+    const p = this.planet, name = p.skies[preset], m = A.manifest.sky[name], L = LIGHT[preset];
+    const tint = new THREE.Color(p.skyTint).multiply(new THREE.Color(L.sky));
+    if (p.skyTints && p.skyTints[preset]) tint.multiply(new THREE.Color(p.skyTints[preset]));
+    const az = SUN_AZ[preset], el = m.night ? 0.8 : Math.max(0.035, (m.el * Math.PI) / 180);
+    const at = (e) => new THREE.Vector3(Math.cos(e) * Math.sin(az), Math.sin(e), -Math.cos(e) * Math.cos(az));
+    const zen = new THREE.Color(...m.zenith), zm = Math.max(zen.r, zen.g, zen.b, 0.01);
+    zen.multiplyScalar(1 / zm).lerp(new THREE.Color(1, 0.98, 0.95), 0.72);
     return {
-      name, tex: this.tex[name], yaw, mask: m.mask, sunDir: sunW, light: new THREE.Vector3(sunW.x, Math.max(preset === 'day' ? 0.75 : 0.32, sunW.y), sunW.z).normalize(),
-      sunI: L.sun, hemiI: L.hemi, sunCol: new THREE.Color(L.col).multiply(tint), fog, zen, gnd, night, tint,
-      day: night ? 0 : preset === 'day' ? 1 : 0.75,
+      tex: this.tex[name], yaw: (m.az * Math.PI * 2) - az, tint, sunDir: at(el), light: at(Math.max(L.el, el)),
+      sunI: L.sun, hemiI: L.hemi, sunCol: new THREE.Color(L.col), night: m.night,
+      fog: new THREE.Color(...m.haze).multiply(tint), fogSun: (m.night ? new THREE.Color(...m.haze) : new THREE.Color(...m.hazeSun)).multiply(tint).multiply(new THREE.Color(preset === 'sunset' ? '#ffe0b8' : preset === 'dawn' ? '#ffe9d6' : '#ffffff')),
+      zen, gnd: new THREE.Color(p.tint.g1).lerp(new THREE.Color(1, 1, 1), 0.25), day: m.night ? 0 : preset === 'day' ? 1 : 0.8,
     };
   }
 
   _applySky() {
-    const u = this.skyMat.uniforms;
-    u.tA.value = this.cur.tex; u.yawA.value = this.cur.yaw; u.maskA.value = this.cur.mask;
-    u.tB.value = this.next ? this.next.tex : this.cur.tex; u.yawB.value = this.next ? this.next.yaw : this.cur.yaw; u.maskB.value = this.next ? this.next.mask : this.cur.mask;
-    u.cTint.value.copy(this.cur.tint);
+    const u = this.skyMat.uniforms, n = this.next || this.cur;
+    u.tA.value = this.cur.tex; u.yawA.value = this.cur.yaw; u.cTintA.value.copy(this.cur.tint);
+    u.tB.value = n.tex; u.yawB.value = n.yaw; u.cTintB.value.copy(n.tint);
   }
 
   setPreset(preset, instant) {
@@ -145,43 +117,30 @@ export class Env {
     this.sun.color.copy(a.sunCol).lerp(b.sunCol, k);
     this.sun.intensity = (a.sunI + (b.sunI - a.sunI) * k) * (1 - this.weather * 0.35);
     this.hemi.color.copy(a.zen).lerp(b.zen, k);
-    this.hemi.groundColor.copy(a.gnd).lerp(b.gnd, k).multiplyScalar(0.6);
+    this.hemi.groundColor.copy(a.gnd).lerp(b.gnd, k).multiplyScalar(0.75);
     this.hemi.intensity = a.hemiI + (b.hemiI - a.hemiI) * k;
     this.sun.position.set(focus.x + this.sunDir.x * 400, focus.y + this.sunDir.y * 400, focus.z + this.sunDir.z * 400);
     this.sun.target.position.set(focus.x, focus.y, focus.z);
     this.sun.target.updateMatrixWorld();
-    // fog matches the sky photo's horizon colour
-    this.fog.color.copy(this.horizon);
-    u.cFog.value.copy(this.horizon);
-    u.uHaze.value = this.weather;
-    const haze = this.planet.weather === 'spores' ? 0.75 : this.planet.id === 'ashfall' ? 0.6 : 0.2;
-    this.fog.near = view * (0.42 - 0.3 * haze) * (1 - this.weather * 0.6);
-    this.fog.far = view * (0.98 - this.weather * 0.45);
+    // haze matches the sky photo: one colour toward the sun, one away from it
+    this.fog.color.copy(this.horizon); u.cFog.value.copy(this.horizon); u.uHaze.value = this.weather;
+    LOOK.uHazeSun.value.copy(a.fogSun).lerp(b.fogSun, k);
+    const sd = _sd.copy(a.sunDir).lerp(b.sunDir, k).normalize();
+    LOOK.uSunFlat.value.set(sd.x, sd.z).normalize(); LOOK.uTime.value = timeSec;
+    u.uSun.value.copy(sd); u.cSun.value.copy(this.sun.color).multiplyScalar(1.6 * this.day * (1 - this.weather * 0.7));
+    this.fog.near = view * 0.03; this.fog.far = view * (1.0 - this.weather * 0.4) * (this.planet.haze || 1);
     this.sky.position.copy(camera.position);
-    // second sun (desert) and sky planets
-    const far = camera.far * 0.8;
-    if (this.sun2) {
-      const show = this.planet.twinSun && !(a.night && b.night);
-      this.sun2.visible = show;
-      if (show) {
-        const sd = _sd.copy(a.sunDir).lerp(b.sunDir, k).normalize();
-        const az = Math.atan2(sd.x, -sd.z) + 0.16, el = Math.asin(clamp(sd.y, -1, 1)) - 0.035;
-        this.sun2.position.set(camera.position.x + Math.cos(el) * Math.sin(az) * far, camera.position.y + Math.sin(el) * far, camera.position.z - Math.cos(el) * Math.cos(az) * far);
-        this.sun2.scale.setScalar(far * 0.085);
-        this.sun2.material.opacity = 1 - (a.night ? 1 - k : 0) * 1 - (b.night ? k : 0);
-      }
-    }
+    const dist = camera.far * 0.8;
     for (const g of this.bodies.children) {
-      const { b: bd, r } = g.userData;
-      const dist = far * 0.92;
-      g.position.set(camera.position.x + Math.cos(bd.el) * Math.sin(bd.az) * dist, camera.position.y + Math.sin(bd.el) * dist, camera.position.z - Math.cos(bd.el) * Math.cos(bd.az) * dist);
-      g.scale.setScalar((2 * dist * Math.tan((bd.deg * Math.PI) / 360)) / r);
-      g.rotation.y += dt * 0.01;
+      const bd = g.userData.b;
+      g.position.set(Math.cos(bd.el) * Math.sin(bd.az), Math.sin(bd.el), -Math.cos(bd.el) * Math.cos(bd.az)).multiplyScalar(dist).add(camera.position);
+      g.scale.setScalar(dist * Math.tan((bd.deg * Math.PI) / 360));
+      g.material.uniforms.uSun.value.copy(sd).y += 0.35; g.material.uniforms.uDay.value = this.day;
     }
     this.renderer.toneMappingExposure = 1;
     if (liquidMat) {
       const lu = liquidMat.uniforms;
-      lu.cSky.value.copy(this.horizon).lerp(_c.copy(a.zen).lerp(b.zen, k).multiplyScalar(0.6), 0.4);
+      lu.cSky.value.copy(this.horizon).lerp(_c.copy(a.zen).lerp(b.zen, k).multiplyScalar(0.55 * (0.15 + 0.85 * this.day)), 0.35);
       lu.uSunDir.value.copy(this.sunDir);
       lu.cSun.value.copy(this.sun.color).multiplyScalar(this.day);
       lu.uLight.value = 0.3 + 0.7 * this.day;

@@ -2,9 +2,14 @@
 // Vehicles follow the lane spline, keep their distance, slow down in towns and never crash.
 import * as THREE from 'three';
 import { DS, LANE } from './road.js';
+import { shipMaterial } from './assets.js';
+import { glowMaterial } from './vehicle.js';
 import { mulberry32 } from './noise.js';
 
 const fwdOffset = (key) => (key.startsWith('kenney') ? 0 : Math.PI); // Quaternius ships face +Z
+
+const PAINT = [['#d2643a', '#efe7da'], ['#3f8f9c', '#e8ebec'], ['#d8a63c', '#cfd3d6'], ['#7c9a56', '#e9e4d2'], ['#b8506a', '#efe6e4'], ['#e8e2d4', '#8b93a0']].map(([trim, hull]) => ({ trim, hull }));
+const GEO = new THREE.PlaneGeometry(1, 1);
 
 export class Traffic {
   constructor(scene, models, bank, planet, spark, opts) {
@@ -14,28 +19,35 @@ export class Traffic {
     this.density = opts.density; this.shipCount = opts.ships;
     this.rng = mulberry32(1234);
     this.cool = 0; this.shipCool = 2;
-    this.glowMat = new THREE.SpriteMaterial({ map: spark, color: 0x9fd8ff, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    this.glowMat = glowMaterial('#6cc0ff'); this.mats = new Map();
     this._p = {}; this._p2 = {};
     this.onFlyby = null;
   }
 
-  dispose() { this.scene.remove(this.group); this.glowMat.dispose(); }
+  dispose() { this.scene.remove(this.group); this.glowMat.dispose(); for (const m of this.mats.values()) m.dispose(); }
+
+  _mat(part) {
+    const i = Math.floor(this.rng() * PAINT.length), id = part.map.uuid + i;
+    if (!this.mats.has(id)) this.mats.set(id, shipMaterial(part.map, PAINT[i]));
+    return this.mats.get(id);
+  }
 
   _mesh(key, length) {
     const md = this.models[key];
     const g = new THREE.Group(), body = new THREE.Group();
     const s = length / Math.max(md.size.x, md.size.z);
     for (const part of md.parts) {
-      const m = new THREE.Mesh(part.geometry, this.bank.get(part));
+      const m = new THREE.Mesh(part.geometry, this._mat(part));
+      m.castShadow = length < 14;
       body.add(m);
     }
     body.scale.setScalar(s);
     body.rotation.y = fwdOffset(key);
     g.add(body);
     const L = md.size.z * s;
-    const glow = new THREE.Sprite(this.glowMat);
-    glow.position.set(0, md.size.y * s * 0.35, L / 2 + 0.3);
-    glow.scale.setScalar(Math.max(1.2, length * 0.22));
+    const glow = new THREE.Mesh(GEO, this.glowMat);
+    glow.position.set(0, md.size.y * s * 0.35, L / 2);
+    glow.scale.setScalar(Math.max(1.6, length * 0.28));
     g.add(glow);
     this.group.add(g);
     return g;
@@ -50,9 +62,8 @@ export class Traffic {
     const s = behind ? idx - 60 - r() * 30 : idx + 115 + r() * 140;
     if (s < 2 || s > road.count - 4) return;
     for (const c of this.cars) if (c.dir === dir && Math.abs(c.s - s) < 12) return;
-    const key = keys[Math.floor(r() * keys.length)];
-    const big = /cargo|miner/.test(key);
-    const len = big ? 9 + r() * 3 : 4.2 + r() * 1.2;
+    const big = r() < 0.22, key = big ? this.planet.trucks[Math.floor(r() * this.planet.trucks.length)] : keys[Math.floor(r() * keys.length)];
+    const len = big ? 11 + r() * 3 : 5.8 + r() * 0.8;
     this.cars.push({
       key, g: this._mesh(key, len), dir, s, len,
       v0: big ? 24 + r() * 8 : (dir > 0 ? 34 : 30) + r() * 20, v: 30, roll: 0, phase: r() * 10, hover: big ? 1.8 : 1.2,
@@ -74,7 +85,7 @@ export class Traffic {
     if (!keys.length) return;
     const r = this.rng;
     const key = keys[Math.floor(r() * keys.length)];
-    const big = /cargo|miner|imperial|bob/.test(key);
+    const big = /imperial|zenith/.test(key);
     const len = big ? 26 + r() * 20 : 12 + r() * 6;
     const g = this._mesh(key, len);
     const p = road.pointAt(player.roadIdx + 40, this._p);
