@@ -11,7 +11,7 @@ It's an original game with a space-western mood, and the pacing takes after [Slo
 
 If it feels slow, set Graphics to **Low** in the menu. **Auto** adjusts by itself.
 
-Medium and High add drifting mist, cloud shadows, sun shafts, soft glow and bumpier ground. Low leaves those out to stay fast.
+**Ultra** has the thickest scenery and longest view, for machines that hold 60 fps on High. Medium and up add drifting mist, cloud shadows, sun shafts, soft glow and bumpier ground. Low leaves those out to stay fast.
 
 ## Controls
 

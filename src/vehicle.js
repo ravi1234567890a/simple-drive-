@@ -66,6 +66,22 @@ class Trail {
   }
 }
 
+// lowest points of the ship's real shape (7 x 5 grid), in body space: used to keep wings out of the ground
+function underside(md, s) {
+  const NX = 7, NZ = 5, W = md.size.x, L = md.size.z, cell = new Map();
+  for (const part of md.parts) {
+    const a = part.geometry.attributes.position;
+    for (let i = 0; i < a.count; i++) {
+      const x = a.getX(i), y = a.getY(i), z = a.getZ(i);
+      const k = Math.min(NX - 1, Math.floor((x / W + 0.5) * NX)) * NZ + Math.min(NZ - 1, Math.floor((z / L + 0.5) * NZ));
+      const c = cell.get(k); if (!c || y < c.y) cell.set(k, { x, y, z });
+    }
+  }
+  return [...cell.values()].map((c) => new THREE.Vector3(-c.x * s, c.y * s - 0.55, -c.z * s)); // the mesh is turned round to face -Z
+}
+const CLEAR = 0.3; // metres always kept between hull and ground
+const _h = new THREE.Vector3();
+
 export class Vehicle {
   constructor(scene) {
     this.scene = scene;
@@ -116,6 +132,7 @@ export class Vehicle {
     g.position.y = -0.55;
     this.mesh = g;
     this.bodyPivot.add(g);
+    this.hull = underside(md, s); this.hullLow = this.hull.map((p) => p.y).sort((a, b) => a - b)[Math.min(10, this.hull.length - 1)];
     const L = md.size.z * s, Wd = md.size.x * s;
     this.flames = this.spec.jets.map(([x, y]) => {
       const sp = new THREE.Mesh(GLOW_GEO, this.flameMat);
@@ -207,18 +224,36 @@ export class Vehicle {
     let pt = Math.atan2(ahead0 - behind, 7) * (1 - this.airborne * 0.7) + clamp(this.vel.y * 0.02, -0.25, 0.25) * this.airborne;
     pt += clamp(-a * 0.004, -0.06, 0.06);
     this.pitch += (pt - this.pitch) * Math.min(1, dt * 6);
-    const rollT = clamp(-this.yawRate * Math.max(0, vF) * 0.022 * s.bank, -0.7, 0.7) - this.steerS * 0.08 * s.bank;
+    // lie along sideways slopes, then lean into the turn on top of that
+    const gR = world.groundAt(this.pos.x + nrx * 2.5, this.pos.z + nrz * 2.5), gL = world.groundAt(this.pos.x - nrx * 2.5, this.pos.z - nrz * 2.5);
+    const side = clamp(Math.atan2(gR - gL, 5), -0.6, 0.6) * (1 - this.airborne * 0.8);
+    const rollT = side + clamp(-this.yawRate * Math.max(0, vF) * 0.017 * s.bank, -0.5, 0.5) - this.steerS * 0.06 * s.bank;
     this.roll += (rollT - this.roll) * Math.min(1, dt * 5);
     this.throttleVis += ((this.boosting ? 1.6 : throttle) - this.throttleVis) * Math.min(1, dt * 6);
     this.shake = Math.max(0, this.shake - dt * 1.8);
     this.hit = Math.max(0, this.hit - dt * 2);
   }
 
-  syncVisual(time, day) {
+  syncVisual(time, day, world, dt) {
     this.root.position.copy(this.pos);
     this.bodyPivot.position.set(0, Math.sin(time * 2.3) * 0.05 + Math.sin(time * 5.1) * 0.015, 0);
     this.root.rotation.order = 'YXZ';
     this.root.rotation.set(this.pitch, -this.yaw, this.roll);
+    // raise the ship just enough that no part of the hull touches the ground
+    if (this.hull && world) {
+      let need = 0, soon = 0; const by = this.bodyPivot.position.y;
+      for (const p of this.hull) {
+        _h.set(p.x, p.y + by, p.z).applyEuler(this.root.rotation).add(this.pos);
+        need = Math.max(need, world.groundAt(_h.x, _h.z) + CLEAR - _h.y);
+        if (p.y < this.hullLow) { // where the lowest parts will be in a moment, so it starts rising early
+          const ax = _h.x + this.vel.x * 0.16, az = _h.z + this.vel.z * 0.16;
+          soon = Math.max(soon, world.groundAt(ax, az) + CLEAR - _h.y - this.vel.y * 0.16);
+        }
+      }
+      const L0 = this.lift || 0, goal = Math.min(3, Math.max(need, soon));
+      this.lift = Math.max(need, L0 + (goal - L0) * (1 - Math.exp(-dt * (goal > L0 ? 14 : 4))));
+      this.root.position.y += this.lift;
+    }
     const f = 0.5 + this.throttleVis * 0.6 + Math.sin(time * 40) * 0.05;
     for (const fl of this.flames) fl.scale.setScalar(2.1 * this.spec.jet * f);
     if (this.flameMat) {

@@ -19,6 +19,7 @@ const QUALITY = {
   low: { pr: 1.0, view: 950, lod0: 190, lod1: 430, lod2: 760, props: 420, detail: 140, density: 0.6, segs: [64, 32, 16, 8], post: false, shadows: false, weather: 900, shadowMap: 0, shadowSize: 0, budget: 4, cars: 5, ships: 2 },
   medium: { pr: 1.25, view: 1350, lod0: 240, lod1: 600, lod2: 1050, props: 580, detail: 220, density: 1.2, segs: [96, 48, 24, 12], post: true, shadows: true, weather: 1800, shadowMap: 1536, shadowSize: 70, budget: 5, cars: 9, ships: 4 },
   high: { pr: 2.0, view: 1900, lod0: 300, lod1: 760, lod2: 1400, props: 820, detail: 300, density: 1.7, segs: [128, 64, 32, 16], post: true, shadows: true, weather: 3000, shadowMap: 2048, shadowSize: 100, budget: 6, cars: 14, ships: 6 },
+  ultra: { pr: 2.0, view: 2600, lod0: 430, lod1: 1000, lod2: 1900, props: 1150, detail: 400, density: 2.5, segs: [128, 64, 32, 16], post: true, shadows: true, weather: 4000, shadowMap: 3072, shadowSize: 130, budget: 7, cars: 16, ships: 8 },
 };
 const CURVES = { straight: 0.25, flowing: 0.6, twisty: 1.0 };
 
@@ -172,7 +173,7 @@ function buildMenu() {
     sw.appendChild(b);
   }
   seg('curves', [['straight', 'Straight'], ['flowing', 'Flowing'], ['twisty', 'Twisty']], S.curve, (v) => { S.curve = v; rebuildSame(); });
-  seg('quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Med'], ['high', 'High']], S.quality, (v) => { S.quality = v; applySize(); rebuildSame(true); });
+  seg('quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Med'], ['high', 'High'], ['ultra', 'Ultra']], S.quality, (v) => { S.quality = v; applySize(); rebuildSame(true); });
   $('seed').value = S.seed;
 }
 function seg(id, opts, cur, fn) {
@@ -294,7 +295,7 @@ function step(dt, draw) {
     traffic.update(dt, vehicle, world.road, simTime);
   }
   if (S.cycle && state === 'ride') { cycleT += dt; if (cycleT > 150) { cycleT = 0; cycleSky(1); } }
-  vehicle.syncVisual(simTime, env.day);
+  vehicle.syncVisual(simTime, env.day, world, dt);
   rig.update(dt, vehicle, world, input, simTime);
   const q = qualityPreset();
   world.update(vehicle.pos.x, vehicle.pos.z, vehicle.roadIdx, state === 'jump' ? 12 : q.budget, camera.position.x, camera.position.z);
