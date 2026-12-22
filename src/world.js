@@ -6,7 +6,8 @@ import { Road, ROAD_HALF, SHOULDER, CORE, BLEND, DS, MAXWIDE } from './road.js';
 import { makeTerrainMaterial, makeRoadMaterial, makeLiquidMaterial } from './materials.js';
 import { MaterialBank } from './assets.js';
 import { patch } from './look.js';
-import { mulberry32, hash2, smoothstep } from './noise.js';
+import { mulberry32, hash2, smoothstep, Simplex2 } from './noise.js';
+import { buildCity, AirLanes, CityKit } from './city.js';
 
 const CS = 256;
 const BLOCK = 64;
@@ -17,7 +18,7 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Eule
 export class World {
   constructor(scene, T, models, planet, seed, opts) {
     this.scene = scene; this.T = T; this.models = models; this.planet = planet; this.seed = seed; this.opts = opts;
-    this.hf = makeHeightFn(planet, seed);
+    this.hf = makeHeightFn(planet, seed); this.hf.n = this.hf.n || new Simplex2(seed); this.kit = new CityKit(T); this.townBudget = 200;
     this.road = new Road(this.hf, planet, seed, opts.curviness);
     this.road.onExtend = (a, b, c, d) => this._dirtyRect(a, b, c, d);
     this.group = new THREE.Group();
@@ -49,7 +50,7 @@ export class World {
       if (o.isInstancedMesh) o.dispose();
       else if (o.isMesh && o.geometry && !o.userData.shared) o.geometry.dispose();
     });
-    this.bank.dispose(); this.terrainMat.dispose(); this.roadMat.dispose(); this.postMat.dispose(); this.glowMat.dispose();
+    for (const t of this.towns.values()) if (t.air) t.air.dispose(); this.kit.dispose(); this.bank.dispose(); this.terrainMat.dispose(); this.roadMat.dispose(); this.postMat.dispose(); this.glowMat.dispose();
     this.postGeo.dispose(); this.lightGeo.dispose();
     if (this.liquidMat) this.liquidMat.dispose();
   }
@@ -362,16 +363,19 @@ export class World {
 
   // ---------------- towns ----------------
   _updateTowns(riderIdx) {
-    const ahead = (this.opts.view * 1.1) / DS, behind = 120;
+    const ahead = (this.opts.view * 1.05) / DS, behind = 130, t0 = performance.now();
     for (const t of this.road.towns) {
-      const want = t.i0 < riderIdx + ahead && t.i1 > riderIdx - behind;
-      const has = this.towns.get(t.id);
-      if (want && !has && t.i1 + 4 < this.road.count) this.towns.set(t.id, this._buildTown(t));
+      const want = t.i0 < riderIdx + ahead && t.i1 > riderIdx - behind, has = this.towns.get(t.id);
+      if (want && !has && t.i1 + 60 < this.road.count) this.towns.set(t.id, this._startTown(t));
       if (!want && has) {
-        this.group.remove(has.group);
-        has.group.traverse((o) => { if (o.isInstancedMesh) o.dispose(); });
+        this.group.remove(has.group); if (has.air) has.air.dispose();
+        has.group.traverse((o) => { if (o.isInstancedMesh) o.dispose(); else if (o.isMesh && !o.userData.shared) o.geometry.dispose(); });
         this.towns.delete(t.id);
       }
+    }
+    for (const T of this.towns.values()) { // built a little at a time
+      while (T.task && performance.now() - t0 < this.townBudget) { if (T.task.next().done) { T.task = null; T.group.updateMatrixWorld(true); if (this.opts.shadows !== undefined) T.air = new AirLanes(this, T.t, T.group, this.road.x[T.t.i0], this.road.z[T.t.i0], this.T.spark); this._blades(T); T.ready = true; } }
+      const d = Math.max(T.t.i0 - riderIdx, riderIdx - T.t.i1, 0) * DS; T.near.visible = d < this.opts.detail * 2.2; T.d = d;
     }
     if (this.onTown) {
       const t = this.road.townAt(riderIdx + 10);
@@ -382,77 +386,22 @@ export class World {
 
   townName(t) { const n = this.planet.town.names; return n[(t.id + this.seed) % n.length]; }
 
-  _buildTown(t) {
-    const road = this.road, pl = this.planet, T = pl.town;
-    const rng = mulberry32(t.seed);
-    const byKey = new Map();
-    const colliders = [];
-    const ox = road.x[t.i0], oz = road.z[t.i0];
-    const add = (key, x, y, z, yaw, hgt, extra = {}) => {
-      const md = this.models[key];
-      if (!md) return;
-      const s = hgt / Math.max(0.01, md.size.y);
-      if (!byKey.has(key)) byKey.set(key, []);
-      byKey.get(key).push({ x, y, z, s, yaw, b: 0.9 + rng() * 0.15 });
-      if (extra.collide !== false) colliders.push({ x, z, r: 0.42 * Math.max(md.size.x, md.size.z) * s });
-    };
-    const at = (i, off) => {
-      const k = Math.max(t.i0, Math.min(t.i1, Math.round(i)));
-      const h = road.hd[k], rx = Math.cos(h), rz = Math.sin(h);
-      return { x: road.x[k] + rx * off, z: road.z[k] + rz * off, y: road.y[k] - 0.15, h };
-    };
-    const houseH = (key) => key.startsWith('kenney_hangar-large') ? 11 : key.startsWith('kenney') ? 8 : key === 'qs_base_large' || key === 'qs_building_l' ? 8 : 6.5;
-    const portAt = t.port ? t.i0 + Math.floor((t.i1 - t.i0) / 2) : -1;
-    const portSide = rng() < 0.5 ? -1 : 1;
-    for (let i = t.i0 + 24; i < t.i1 - 22; i += 5 + Math.floor(rng() * 4)) {
-      for (const side of [-1, 1]) {
-        if (t.port && side === portSide && Math.abs(i - portAt) < 16) continue;
-        if (rng() > 0.78) continue;
-        const key = T.houses[Math.floor(rng() * T.houses.length)];
-        const off = (ROAD_HALF + 12 + rng() * 28) * side;
-        const p = at(i, off);
-        add(key, p.x, p.y, p.z, -p.h + (side > 0 ? -Math.PI / 2 : Math.PI / 2) + (rng() - 0.5) * 0.6, houseH(key) * (0.85 + rng() * 0.3));
-        if (rng() < 0.75) { // a bit of green next to the houses
-          const pk = T.plants[Math.floor(rng() * T.plants.length)], q = at(i + (rng() - 0.5) * 5, off - side * (6 + rng() * 5));
-          add(pk, q.x, q.y, q.z, rng() * 6.28, /lucida/.test(pk) ? 1.6 : 4 + rng() * 4, { collide: false });
-        }
-        for (let c = 0; c < 1 + Math.floor(rng() * 3); c++) {
-          const ck = T.clutter[Math.floor(rng() * T.clutter.length)];
-          const q = at(i + (rng() - 0.5) * 4, off + (rng() - 0.5) * 16 - side * 4);
-          const tall = /antenna|radar|support|dish/.test(ck);
-          add(ck, q.x, q.y, q.z, rng() * Math.PI * 2, tall ? 4 + rng() * 4 : 1.2 + rng() * 1.6, { collide: tall });
-        }
-        if (rng() < 0.35) {
-          const pk = T.parked[Math.floor(rng() * T.parked.length)];
-          const q = at(i + 2, (ROAD_HALF + 5 + rng() * 3) * side);
-          const md = this.models[pk]; if (md) add(pk, q.x, q.y + 0.35, q.z, -q.h + (rng() - 0.5) * 0.8 + (rng() < 0.5 ? Math.PI : 0), md.size.y * (6 / Math.max(md.size.x, md.size.z)), { collide: false });
-        }
-      }
-    }
-    if (t.port) { // spaceport: a big hangar with a landed ship on its pad
-      const p = at(portAt, (ROAD_HALF + 36) * portSide);
-      add(T.port[0], p.x, p.y, p.z, -p.h, 13);
-      const ship = T.port[1 + Math.floor(rng() * (T.port.length - 1))];
-      const q = at(portAt + 9, (ROAD_HALF + 30) * portSide);
-      const md = this.models[ship];
-      if (md) add(ship, q.x, q.y + 1.2, q.z, -q.h + 0.6, md.size.y * (22 / Math.max(md.size.x, md.size.z)));
-    }
-    for (const gi of [t.i0 + 14, t.i1 - 14]) { // town gates the lane passes through
-      const p = at(gi, 0);
-      add(T.gate, p.x, p.y - 10.6, p.z, Math.PI - p.h, 32, { collide: false });
-      for (const s of [-1, 1]) { const q = at(gi, s * 10.4); colliders.push({ x: q.x, z: q.z, r: 2 }); }
-    }
-    const group = new THREE.Group();
-    group.position.set(ox, 0, oz);
-    for (const [key, list] of byKey) {
-      const isBuilding = !T.parked.includes(key) && !T.port.slice(1).includes(key);
-      this._instances(group, this.models[key], list, key.startsWith('v_') ? { bright: 1.7 } : { tint: isBuilding ? T.tint : '#ffffff' }, ox, oz, 'mid');
-    }
-    group.updateMatrixWorld(true);
-    this.group.add(group);
-    return { group, colliders };
+  _startTown(t) {
+    const g = new THREE.Group(), T = { t, group: g, far: new THREE.Group(), near: new THREE.Group(), colliders: [], spots: [], vents: [], beacons: [], turbines: [], ready: false };
+    g.position.set(this.road.x[t.i0], 0, this.road.z[t.i0]); g.add(T.far, T.near); this.group.add(g); T.task = buildCity(this, t, T, (...a) => this._instances(...a)); return T;
   }
-
+  _blades(T) {
+    const md = this.models.prop_blades, mast = this.models.prop_mast; if (!md || !T.turbines.length) return; T.blades = [];
+    for (const p of md.parts) { const im = new THREE.InstancedMesh(p.geometry, this.bank.get(p), T.turbines.length); im.userData.shared = true; im.frustumCulled = false; im.castShadow = this.opts.shadows; T.turbines.forEach((q, i) => im.setColorAt(i, _c.set(this.planet.town.tint))); T.far.add(im); T.blades.push(im); }
+    for (const q of T.turbines) { q.s = q.H / mast.size.y; q.y = q.y - q.H * 0.965 + 2.05 * q.s; }
+  }
+  // spinning turbines and air traffic
+  animate(dt, time) {
+    for (const T of this.towns.values()) {
+      if (!T.ready || T.d > this.opts.view) continue; T.air.update(dt, time);
+      if (T.blades) { const ox = T.group.position.x, oz = T.group.position.z; T.turbines.forEach((q, i) => { _m.compose(_p.set(q.x - ox, q.y, q.z - oz), _q.setFromEuler(_e.set(0, 0, q.ph + time * q.sp)), _s.set(q.s, q.s, q.s)); for (const im of T.blades) im.setMatrixAt(i, _m); }); for (const im of T.blades) im.instanceMatrix.needsUpdate = true; }
+    }
+  }
   // ---------------- lane ribbon ----------------
   _updateBlocks(riderIdx) {
     const view = this.opts.view;
@@ -497,6 +446,7 @@ export class World {
     }
     const idx = [];
     for (let i = 0; i < n - 1; i++) for (let c = 0; c < nc - 1; c++) {
+      const tw = r.townAt(k0 + i); if (tw && k0 + i >= tw.i0 + 6 && k0 + i < tw.i1 - 6) continue; // towns have paved streets
       const a = i * nc + c, bb = a + 1, cc = a + nc, d = cc + 1;
       idx.push(a, bb, cc, bb, d, cc);
     }

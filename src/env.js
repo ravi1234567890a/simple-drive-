@@ -16,6 +16,7 @@ const LIGHT = { // sun strength, sky fill, colour, lowest light angle
   night: { sun: 0.75, hemi: 0.85, col: '#9db8ff', el: 0.7, sky: '#8fa8ff' },
 };
 
+const LIGHTS = { dawn: 0.45, day: 0, sunset: 0.62, night: 1 };
 const MIST = { dawn: 1.7, day: 0.55, sunset: 1.15, night: 1.2 };
 
 const _c = new THREE.Color();
@@ -141,6 +142,8 @@ export class Env {
     const my = T.water ? T.level + 1 : focus.y - 4;
     const mu = LOOK.uMist.value; mu.x = Math.abs(mu.x - my) > 60 ? my : mu.x + (my - mu.x) * Math.min(1, dt * 0.25);
     mu.y = M[0] * this.mistK * (0.8 + this.weather + R * 0.9); mu.z = 1 / M[1];
+    const nk = LIGHTS[this.preset]; this.nightK = this.nightK === undefined ? nk : this.nightK + (nk - this.nightK) * Math.min(1, dt * 0.35);
+    LOOK.uNight.value = Math.min(1, this.nightK + R * 0.3 * this.day);
     LOOK.uCloud.value = (0.12 + 0.4 * this.day) * (1 - R);
     LOOK.uHeadI.value = Math.max(0, 1 - this.day * 1.6 * (1 - R * 0.25)) * 2.6;
     u.uSun.value.copy(sd); u.cSun.value.copy(this.sun.color).multiplyScalar(1.6 * this.day * (1 - this.weather * 0.7) * (1 - R));

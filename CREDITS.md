@@ -2,33 +2,39 @@
 
 The textures, skies, models and music were all made by other people and downloaded. They are CC0 (public domain), except the three.js files, which are MIT.
 
-The game resizes, compresses, recolours and tone-maps them. Two sets of images are derived from them:
+The game resizes, compresses, recolours and tone-maps them. Some files are derived from them:
 
 - **Plants and trees** (`assets/veg/`) are pictures rendered from Poly Haven's scanned 3D plants, because the full scans are too heavy for a Chromebook.
+- **Animated creatures** (`assets/models/actors.bin`) are key poses taken from Quaternius' animated models. The people's walk and idle movements were added for this game, because those models come without animation.
 - **Menu thumbnails** (`assets/thumbs/`) are screenshots of the game.
 
 ## Poly Haven (CC0), polyhaven.com
 
-- **Ground, rock, plaster and metal textures:** each file in `assets/tex/` has the same name as its Poly Haven page, `https://polyhaven.com/a/NAME`, except `ice` and `water_normal` (below).
+- **Ground, rock, plaster and metal textures:** each file in `assets/tex/` has the same name as its Poly Haven page, `https://polyhaven.com/a/NAME`, except `ice` and `water_normal` (below). City paving is large_grey_tiles, concrete_floor_worn_02 and concrete_wall_006.
 - **Skies:** the "pure sky" HDRIs, named the same way in `assets/sky/`, except `moon.jpg`.
 - **Rocks, cliffs and dead wood:** `assets/models/ph_*`, simplified from the scans.
 - **Plants and trees:** fir_tree_01, fir_sapling_medium, island_tree_01/02, jacaranda_tree, tree_small_02, quiver_tree_01/02, searsia_lucida, fern_02, shrub_03, grass_medium_01/02, cheiridopsis_succulent, dry_branches_medium_01.
 
 Downloaded from the `zuujis-cc0/polyhaven-*` mirrors on GitHub.
 
-## ambientCG (CC0)
+## ambientCG (CC0), ambientcg.com
 
-- `ice.webp` is Ice002.
+- `tex/ice.webp` is Ice002.
+- **Building fronts and their lit windows** (`assets/city/`): glass is Facade001/002, tower 021B, brick 022B, open 023B, dark 024B, block 025B, warm 018A/B, stone 019A/B. The tower shapes themselves are built by the game and wrapped in these photos.
 
 ## Quaternius (CC0), quaternius.com
 
 - *Ultimate Spaceships*: the speeders, traffic and ships overhead (`ship_*`).
 - *Ultimate Space Kit*: domes and houses (`qs_*`).
+- *Cyberpunk Game Kit* and *Modular Sci-Fi pack*: street lamps, rooftop gear, crates, statues, drones and small robots (`prop_*`, actors).
+- *Ultimate Modular Men* and *Women*: townsfolk. *Animated Mech Pack*: big robots.
+- *Ultimate Animated Animals*, *Animated Dinosaur Pack* and *Animal Pack Vol. 2* (eagle): wildlife.
 
 Downloaded via `trebeljahr/quaternius-showcase`.
 
 ## Kenney (CC0), kenney.nl
 
+- *City Kit Commercial*: parasols and awnings. *Board Game Icons*: the symbols on neon signs. Smoke Particle Assets: the smoke puff.
 - *Space Kit*: hangars, gate, dishes and machinery (`kenney_*`). Downloaded via `Hidencod/tge-assets`.
 
 ## Nature and ambience recordings, OpenGameArt (CC0)
@@ -53,6 +59,10 @@ Trimmed, filtered, levelled and cross-faded into loops (`tools/asset-prep/sounds
 | embers | Fireplace Sound loop | PagDev | fireplace-sound-loop |
 | town | Misc SFX Pack (street ambience) | Timopy | misc-sfx-pack |
 | chime | Pleasing Bell Sound Effect | Spring Spring | pleasing-bell-sound-effect |
+
+## KayKit (CC0), kaylousberg.com
+
+- *Space Base Bits*: wind turbines (`prop_mast`, `prop_blades`).
 
 ## Music, OpenGameArt (CC0)
 

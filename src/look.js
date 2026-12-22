@@ -7,6 +7,7 @@ export const LOOK = {
   uTime: { value: 0 }, uDetail: { value: 200 },
   lkNoise: { value: null }, uMist: { value: new THREE.Vector3(0, 0, 0.07) }, // x: base height, y: thickness, z: 1 / layer height
   uWet: { value: 0 }, uZen: { value: new THREE.Color(0.4, 0.5, 0.7) }, // rain: how wet the ground is, and the sky it mirrors
+  uNight: { value: 0 }, // 0 by day, 1 when every lamp and window is lit
   uCloud: { value: 0.4 }, uHeadPos: { value: new THREE.Vector3() }, uHeadDir: { value: new THREE.Vector3(0, 0, -1) }, uHeadI: { value: 0 },
 };
 

@@ -5,6 +5,7 @@ export const ROAD_HALF = 6.6;        // half width: two hover lanes
 export const LANE = 3.2;             // lane centre offset from the middle
 export const SHOULDER = 2.6;         // dithered fade on each side
 export const MAXWIDE = 64;           // extra flat ground around towns
+export const CITY_LEN = 235;         // points (940 m)
 export const TOWN_LEN = 110;         // points (440 m)
 export const CORE = ROAD_HALF + SHOULDER + 1.8; // terrain is perfectly flat inside this
 export const BLEND = 40;             // then blends back to natural terrain
@@ -24,7 +25,7 @@ export class Road {
     this.wide = new Float32Array(cap);
     this.towns = [];
     this.trng = mulberry32(seed * 7 + 3);
-    this.nextTown = 560;
+    this.nextTown = 620;
     this.stamp = 1;
     this.count = 0;
     this.hf = hf;
@@ -59,8 +60,9 @@ export class Road {
     const H = this.hf.H;
     for (let i = start; i < nTo; i++) {
       if (i === this.nextTown) {
-        this.towns.push({ id: this.towns.length, i0: i, i1: i + TOWN_LEN, port: this.trng() < 0.4, seed: Math.floor(this.trng() * 1e9) });
-        this.nextTown = i + TOWN_LEN + 650 + Math.floor(this.trng() * 450);
+        const city = this.towns.length % 2 === 0, len = city ? CITY_LEN : TOWN_LEN; // cities and small towns take turns
+        this.towns.push({ id: this.towns.length, i0: i, i1: i + len, city, port: this.trng() < 0.6, seed: Math.floor(this.trng() * 1e9) });
+        this.nextTown = i + len + 430 + Math.floor(this.trng() * 320);
       }
       const tw = this.towns.length ? this.towns[this.towns.length - 1] : null;
       let wd = 0;

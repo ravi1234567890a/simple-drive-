@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { patch } from './look.js';
+import { LOOK, patch } from './look.js';
+import { CITY_TEX } from './city.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // When index.html is opened from disk (file://) the browser blocks fetch(), so build.mjs
@@ -46,6 +47,10 @@ export async function fxTexture(name) {
   if (!A.fx[name]) A.fx[name] = loadTex(`fx/${name}.png`, { srgb: name !== 'perlin' });
   return A.fx[name];
 }
+export async function cityTextures() {
+  const T = {}; await Promise.all(CITY_TEX.map(async (k) => { T['c_' + k] = await (A.tex['c_' + k] || (A.tex['c_' + k] = loadTex(`city/${k}.webp`))); }));
+  T.c_icons = await (A.tex.c_icons || (A.tex.c_icons = loadTex('city/icons.png', { srgb: false, repeat: false }))); T.c_circle = await fxTexture('circle'); T.puff = await fxTexture('puff'); return T;
+}
 export function texAvg(name) { return (A.manifest.tex[name] || [0.3, 0.3, 0.3]).slice(); }
 
 // ---- models ----
@@ -60,6 +65,7 @@ function toFloatAttr(attr, itemSize) {
 }
 
 const _c = new THREE.Color();
+const LAMPS = { Light: '#ffdca6', Texture_Signs: '#57cfe0', Screen: '#7fe3ff' }; // parts of the street furniture that shine
 // Bake every mesh of a glTF into at most a few merged geometries:
 // flat-coloured materials become vertex colours (one shared material), textured ones keep their atlas.
 function bake(gltf, palette) {
@@ -89,21 +95,23 @@ function bake(gltf, palette) {
       col[i * 3] = r; col[i * 3 + 1] = gg; col[i * 3 + 2] = b;
     }
     out.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    const key = map ? map.uuid : 'vc';
-    if (!groups.has(key)) groups.set(key, { map, geos: [] });
+    const lamp = LAMPS[mat.name]; if (lamp) for (let i = 0; i < n; i++) { _c.set(lamp); col[i * 3] = _c.r; col[i * 3 + 1] = _c.g; col[i * 3 + 2] = _c.b; }
+    const key = lamp ? 'glow' : map ? map.uuid : 'vc';
+    if (!groups.has(key)) groups.set(key, { map: lamp ? null : map, glow: !!lamp, geos: [] });
     groups.get(key).geos.push(out);
   });
   const parts = [];
   const box = new THREE.Box3();
-  for (const { map, geos } of groups.values()) {
+  for (const { map, glow, geos } of groups.values()) {
+    if (glow) geos.forEach((g) => g.deleteAttribute('uv'));
     const geo = geos.length > 1 ? mergeGeometries(geos, false) : geos[0];
     geo.computeBoundingBox();
     box.union(geo.boundingBox);
     if (map) { map.colorSpace = THREE.SRGBColorSpace; }
-    parts.push({ geometry: geo, map });
+    parts.push({ geometry: geo, map, glow });
   }
   // put the model's base on y=0 and centre it in x/z
-  const cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2, y0 = box.min.y;
+  const own = root.userData.ownPivot, cx = own ? 0 : (box.min.x + box.max.x) / 2, cz = own ? 0 : (box.min.z + box.max.z) / 2, y0 = own ? 0 : box.min.y;
   for (const p of parts) { p.geometry.translate(-cx, -y0, -cz); p.geometry.computeBoundingSphere(); }
   const size = box.getSize(new THREE.Vector3());
   return { parts, size };
@@ -141,6 +149,7 @@ export function model(key, palette) {
   if (!A.models[id]) {
     A.models[id] = new Promise((resolve, reject) => {
       gltfLoader.load(assetUrl(`models/${key}.glb`), (g) => {
+        g.scene.userData.ownPivot = key === 'prop_blades';
         const md = bake(g, palette);
         const detail = PLASTER.test(key) ? 'plaster' : METAL.test(key) ? 'metal' : null;
         for (const p of md.parts) { p.detail = detail; p.ship = key.startsWith('ship_'); }
@@ -163,16 +172,22 @@ export async function preload(keys, palette, onProgress) {
 
 // Materials shared per world, one per (texture, kind).
 const NORMAL_UP = THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0');
+// sunlight glowing through leaves when you look towards the sun
+export const BACKLIT = ['#include <aomap_fragment>', `#include <aomap_fragment>
+#if NUM_DIR_LIGHTS > 0 && ! defined( LOOK_LITE )
+{ float bl = max( dot( -normalize( vViewPosition ), directionalLights[ 0 ].direction ), 0.0 ); reflectedLight.directDiffuse += directionalLights[ 0 ].color * diffuseColor.rgb * vec3( 1.05, 1.05, 0.75 ) * ( pow( bl, 5.0 ) * 0.34 + bl * 0.05 ) * ( 1.0 - uCloud * 0.4 ); }
+#endif`];
 export class MaterialBank {
   constructor(T) { this.T = T; this.all = new Map(); }
   get(part, near) {
-    const kind = part.veg ? (near ? 'vegN' : 'veg') : part.detail || 'std';
+    const kind = part.glow ? 'lamp' : part.veg ? (near ? 'vegN' : 'veg') : part.detail || 'std';
     const id = kind + (part.map ? part.map.uuid : '');
     let m = this.all.get(id);
     if (!m) { m = this._make(part, kind); this.all.set(id, m); }
     return m;
   }
   _make(part, kind) {
+    if (part.glow) return patch(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), (s) => { s.uniforms.uNight = LOOK.uNight; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 0.5 + 0.8 * uNight;'); }, 'lamp');
     const o = { vertexColors: true }; if (part.map) o.map = part.map;
     if (part.veg) {
       const m = new THREE.MeshLambertMaterial({ ...o, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide, alphaTest: 0.38 });
@@ -185,7 +200,7 @@ float k = position.y / uH;
 float sway = sin( uTime * 1.1 + ip.x * 0.05 + ip.z * 0.04 ) + 0.5 * sin( uTime * 2.7 + ip.x * 0.31 );
 transformed.xz += vec2( sway, sway * 0.6 ) * k * k * uH * ${kind === 'vegN' ? '0.05' : '0.009'};
 ${kind === 'vegN' ? 'transformed *= 1.0 - smoothstep( uDetail * 0.72, uDetail, distance( ip.xz, cameraPosition.xz ) );' : ''}`);
-        s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', NORMAL_UP)
+        s.fragmentShader = s.fragmentShader.replace(...BACKLIT).replace('#include <normal_fragment_begin>', NORMAL_UP)
           .replace('#include <alphatest_fragment>', `
 vec3 cn = normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) );
 vec2 tx = vMapUv * vec2( textureSize( map, 0 ) );

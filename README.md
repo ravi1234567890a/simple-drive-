@@ -52,7 +52,11 @@ If it feels slow, set Graphics to **Low** in the menu. **Auto** adjusts by itsel
 - **Coralline:** rose-coloured flats and wind-carved stone.
 - **Galaxy Tour:** jumps to a new planet every 15 km.
 
-Small towns sit along every lane, with traffic in both directions and ships overhead.
+## Cities and wildlife
+
+- **Cities** come up every few kilometres: towers with lit windows, neon signs, markets, crowds, robots and lanes of flying traffic. Lamps and windows come on at dusk. Small towns sit in between.
+- **Wildlife** differs by planet: deer, wolves, horses, dinosaur-like grazers, giant sauropods on the horizon, and flocks of birds. Shy animals run if you get close.
+- **Grass** ripples in the wind around you on Medium graphics and up.
 
 ## Build from source
 

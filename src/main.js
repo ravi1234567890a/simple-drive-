@@ -2,7 +2,7 @@
 // All textures, skies, models and music are CC0 assets downloaded from the web (see CREDITS.md).
 import * as THREE from 'three';
 import { PLANETS, planetById, planetModelKeys } from './biomes.js';
-import { A, assetUrl, loadManifest, texture, fxTexture, preload } from './assets.js';
+import { A, assetUrl, loadManifest, texture, fxTexture, cityTextures, preload } from './assets.js';
 import { World } from './world.js';
 import { Env, PRESETS, PRESET_LABEL } from './env.js';
 import { Vehicle, Autopilot, PAINTS, VEHICLES } from './vehicle.js';
@@ -15,12 +15,15 @@ import { Input } from './input.js';
 import { hashStr } from './noise.js';
 import { LOOK } from './look.js';
 import { Post } from './post.js';
+import { loadActors } from './actors.js';
+import { Life } from './life.js';
+import { Grass } from './grass.js';
 
 const QUALITY = {
-  low: { rain: 2400, pr: 1.0, view: 950, lod0: 190, lod1: 430, lod2: 760, props: 420, detail: 140, density: 0.6, segs: [64, 32, 16, 8], post: false, shadows: false, weather: 900, shadowMap: 0, shadowSize: 0, budget: 4, cars: 5, ships: 2 },
-  medium: { rain: 5500, pr: 1.25, view: 1350, lod0: 240, lod1: 600, lod2: 1050, props: 580, detail: 220, density: 1.2, segs: [96, 48, 24, 12], post: true, shadows: true, weather: 1800, shadowMap: 1536, shadowSize: 70, budget: 5, cars: 9, ships: 4 },
-  high: { rain: 8500, pr: 2.0, view: 1900, lod0: 300, lod1: 760, lod2: 1400, props: 820, detail: 300, density: 1.7, segs: [128, 64, 32, 16], post: true, shadows: true, weather: 3000, shadowMap: 2048, shadowSize: 100, budget: 6, cars: 14, ships: 6 },
-  ultra: { rain: 11000, pr: 2.0, view: 2600, lod0: 430, lod1: 1000, lod2: 1900, props: 1150, detail: 400, density: 2.5, segs: [128, 64, 32, 16], post: true, shadows: true, weather: 4000, shadowMap: 3072, shadowSize: 130, budget: 7, cars: 16, ships: 8 },
+  low: { rain: 2400, pr: 1.0, view: 950, lod0: 190, lod1: 430, lod2: 760, props: 420, detail: 140, density: 0.6, segs: [64, 32, 16, 8], post: false, shadows: false, weather: 900, life: 0.4, grass: 0, shadowMap: 0, shadowSize: 0, budget: 4, cars: 5, ships: 2 },
+  medium: { rain: 5500, pr: 1.25, view: 1350, lod0: 240, lod1: 600, lod2: 1050, props: 580, detail: 220, density: 1.2, segs: [96, 48, 24, 12], post: true, shadows: true, weather: 1800, life: 0.75, grass: 14000, grassR: 50, shadowMap: 2048, shadowSize: 100, budget: 5, cars: 9, ships: 4 },
+  high: { rain: 8500, pr: 2.0, view: 1900, lod0: 300, lod1: 760, lod2: 1400, props: 820, detail: 300, density: 1.7, segs: [128, 64, 32, 16], post: true, shadows: true, weather: 3000, life: 1, grass: 38000, grassR: 74, shadowMap: 3072, shadowSize: 165, budget: 6, cars: 14, ships: 6 },
+  ultra: { rain: 11000, pr: 2.0, view: 2600, lod0: 430, lod1: 1000, lod2: 1900, props: 1150, detail: 400, density: 2.5, segs: [128, 64, 32, 16], post: true, shadows: true, weather: 4000, life: 1.25, grass: 80000, grassR: 100, shadowMap: 4096, shadowSize: 230, budget: 7, cars: 16, ships: 8 },
 };
 const CURVES = { straight: 0.25, flowing: 0.6, twisty: 1.0 };
 
@@ -83,7 +86,7 @@ const autopilot = new Autopilot();
 const speedLines = new SpeedLines(camera);
 const vehicle = new Vehicle(scene);
 let last = performance.now();
-let sprites, shared, world, rain, ui, weather, kick, traffic, models;
+let life, grass, sprites, shared, world, rain, ui, weather, kick, traffic, models;
 let state = 'loading';
 let currentPlanet = null, arrivalOdo = 0, hudHidden = false, simTime = 0, cycleT = 0;
 
@@ -106,6 +109,7 @@ async function buildWorld(planet, keepIdx, keepSpeed) {
   const T = { ...shared };
   await Promise.all(Object.entries(texNames).map(async ([k, n]) => { T[k] = await texture(n); }));
   models = await preload(planetModelKeys(planet), planet.palette, (f) => setBar(f * 0.5));
+  if (life) life.dispose(); if (grass) grass.dispose(); grass = null;
   if (world) world.dispose();
   if (traffic) traffic.dispose();
   currentPlanet = planet;
@@ -119,6 +123,8 @@ async function buildWorld(planet, keepIdx, keepSpeed) {
   world.onTown = (name, port) => { if (state === 'ride') toast(`Entering <b>${name}</b>${port ? ' · spaceport' : ''}`, 3000); };
   traffic = new Traffic(scene, models, world.bank, planet, sprites.spark1, { density: q.cars * S.traffic, ships: Math.round(q.ships * Math.max(0.4, S.traffic)) });
   traffic.onFlyby = (big) => audio.flyby(big);
+  life = new Life(scene, world, planet, q, T);
+  if (q.grass && models[planet.grass.key]) grass = new Grass(scene, world, planet, Math.round(q.grass * planet.grass.n), q.grassR, models[planet.grass.key], 256 / q.segs[0]);
   const startIdx = keepIdx || 500;
   world.ensureRoad(startIdx);
   vehicle.place(world.road, startIdx);
@@ -135,9 +141,10 @@ async function buildWorld(planet, keepIdx, keepSpeed) {
     const left = [...world.chunks.values()].filter((c) => c.d < q.props && world._needs(c)).length;
     total = Math.max(total, left);
     setBar(0.5 + 0.5 * (1 - left / Math.max(1, total)));
-    if (left === 0 && f > 2) break;
+    if (left === 0 && f > 2 && [...world.towns.values()].every((t) => t.ready)) break;
     await new Promise((r) => { const w = popWin || window, t = setTimeout(r, 120); w.requestAnimationFrame(() => { clearTimeout(t); r(); }); });
   }
+  world.townBudget = 3; if (grass) grass.update({ position: vehicle.pos }, 400);
   arrivalOdo = vehicle.odometer;
   $('planetName').textContent = planet.name.toUpperCase();
   updateHash();
@@ -383,6 +390,8 @@ function step(dt, draw) {
   rig.update(dt, vehicle, world, input, simTime);
   const q = qualityPreset();
   world.update(vehicle.pos.x, vehicle.pos.z, vehicle.roadIdx, state === 'jump' ? 12 : q.budget, camera.position.x, camera.position.z);
+  if (live) { world.animate(dt, simTime); life.update(dt, vehicle, camera, env.day, env.horizon); }
+  if (grass) grass.update(camera, 2.5);
   env.update(dt, camera, vehicle.pos, q.view, world.liquidMat, simTime);
   const pr = renderer.getPixelRatio();
   rain.update(live ? dt : 0, camera, snowy() ? 0 : rainNow, env.horizon, env.day);
@@ -428,7 +437,8 @@ function tuneQuality(rawDt) {
     sprites = { spark1, circle, snowflake1 };
     perlin.wrapS = perlin.wrapT = THREE.RepeatWrapping;
     LOOK.lkNoise.value = perlin;
-    shared = { perlin, water_normal, ice, plaster, metal };
+    const [city] = await Promise.all([cityTextures(), loadActors()]);
+    shared = { perlin, water_normal, ice, plaster, metal, spark: spark1, ...city };
     await vehicle.init(S.quality === 'low' ? 'low' : 'med');
     await vehicle.setType(S.vehicle, S.paint);
     weather = new Weather(scene, qualityPreset().weather, sprites);
@@ -445,7 +455,7 @@ function tuneQuality(rawDt) {
     buildMenu(); buildPause();
     $('menu').classList.remove('hidden');
     state = 'menu';
-    window.__game = { step, world: () => world, vehicle: () => vehicle, traffic: () => traffic, env, rig, renderer, post, LOOK, S, jumpTo, PLANETS, startRide, autopilot, camera, scene, setSky, audio, ui, toggleStudy, setRain, popOut, rain: () => rain, get study() { return study; }, get rainNow() { return rainNow; }, set rainNow(v) { rainNow = rainGoal = v; wetNow = Math.min(1, v * 1.7); } };
+    window.__game = { step, world: () => world, vehicle: () => vehicle, traffic: () => traffic, env, rig, renderer, life: () => life, grass: () => grass, post, LOOK, S, jumpTo, PLANETS, startRide, autopilot, camera, scene, setSky, audio, ui, toggleStudy, setRain, popOut, rain: () => rain, get study() { return study; }, get rainNow() { return rainNow; }, set rainNow(v) { rainNow = rainGoal = v; wetNow = Math.min(1, v * 1.7); } };
   } catch (err) {
     console.error(err);
     setMsg('Could not start: ' + (err && err.message ? err.message : err));
