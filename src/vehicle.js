@@ -1,6 +1,7 @@
 // Player speeder (Quaternius CC0 ship models, repainted) + hover physics + cruise control.
 import * as THREE from 'three';
 import { model, fxTexture, shipMaterial } from './assets.js';
+import { patch } from './look.js';
 import { clamp, lerp } from './noise.js';
 import { LANE } from './road.js';
 
@@ -20,7 +21,26 @@ export const VEHICLES = {
   ship_dispatcher: { name: 'Swift', ...BASE, vmax: 78, grip: 5.2, len: 7, jets: [[-0.22, 0.3], [0.22, 0.3]], jet: 0.7 },
   ship_challenger: { name: 'Badger', ...BASE, vmax: 66, accel: 17, grip: 6, bank: 0.6, len: 6.6, jets: [[-0.26, 0.3], [0.26, 0.3]], jet: 0.9 },
   ship_omen: { name: 'Manta', ...BASE, vmax: 86, boost: 135, accel: 25, steerHi: 0.68, len: 7, jets: [[-0.12, 0.4], [0.12, 0.4]], jet: 0.8 },
+  // open speeder bikes (Kenney Space Kit): lighter, twitchier, closer to the ground
+  'kenney_craft-speedera': { name: 'Sparrow', kind: 'bike', ...BASE, vmax: 82, boost: 128, accel: 26, steerLo: 1.9, steerHi: 0.9, grip: 5.4, hover: 1.0, bank: 1.15, len: 4.2, jets: [[-0.35, 0.38], [0.35, 0.38]], jet: 0.55 },
+  'kenney_craft-speederb': { name: 'Dart', kind: 'bike', ...BASE, vmax: 88, boost: 134, accel: 27, steerLo: 1.8, steerHi: 0.84, grip: 5, hover: 0.95, bank: 1.25, len: 4.0, jets: [[-0.4, 0.5], [0.4, 0.5]], jet: 0.5 },
+  'kenney_craft-speederc': { name: 'Vesper', kind: 'bike', ...BASE, vmax: 78, boost: 124, accel: 23, steerLo: 1.7, steerHi: 0.86, grip: 6, hover: 1.05, bank: 0.95, len: 4.6, jets: [[-0.29, 0.67], [0.29, 0.67]], jet: 0.6 },
+  'kenney_craft-speederd': { name: 'Comet', kind: 'bike', ...BASE, vmax: 92, boost: 142, accel: 28, steerLo: 1.7, steerHi: 0.74, grip: 4.8, hover: 1.05, bank: 1.1, len: 4.8, jets: [[-0.29, 0.44], [0.29, 0.44]], jet: 0.62 },
+  'kenney_craft-racer': { name: 'Zephyr', kind: 'bike', ...BASE, vmax: 96, boost: 150, accel: 30, boostAccel: 40, steerLo: 1.9, steerHi: 0.7, grip: 4.4, hover: 0.9, bank: 1.3, len: 3.9, jets: [[-0.42, 0.47], [0.42, 0.47]], jet: 0.55 },
+  'kenney_craft-cargoa': { name: 'Mule', kind: 'bike', ...BASE, vmax: 62, boost: 98, accel: 15, steerLo: 1.4, steerHi: 0.8, grip: 6.5, hover: 1.3, bank: 0.5, len: 5.4, jets: [[-0.75, 0.37], [0.75, 0.37]], jet: 0.75 },
 };
+// 0..1 ratings shown in the garage
+export function rating(v) { return { speed: clamp((v.vmax - 55) / 45, 0.05, 1), boost: clamp((v.boost - 90) / 65, 0.05, 1), handling: clamp((v.steerHi - 0.6) / 0.35 * 0.5 + (v.grip - 4) / 3 * 0.5, 0.05, 1) }; }
+// Kenney's named materials are repainted with the chosen colours
+const bikePalette = (p) => ({ __id: 'paint_' + p.id, metal: p.hull, metalRed: p.trim, metalDark: '#3f444c', dark: '#1d2026' });
+
+// flat-coloured speeder bikes: glossy paint with the same soft sky rim as the ships
+function bikeMaterial() {
+  return patch(new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 60, specular: 0x555555 }), (s) => {
+    s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight += uHazeSun * pow( 1.0 - max( dot( normalize( vViewPosition ), normal ), 0.0 ), 3.0 ) * 0.28;
+#include <opaque_fragment>`);
+  }, 'bike');
+}
 
 // soft round glow drawn by the GPU (no texture)
 export function glowMaterial(color) {
@@ -90,7 +110,7 @@ export class Vehicle {
     this.root.add(this.bodyPivot);
     scene.add(this.root);
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3();
-    this.yaw = 0; this.roll = 0; this.pitch = 0; this.speed = 0; this.yawRate = 0;
+    this.yaw = 0; this.roll = 0; this.pitch = 0; this.speed = 0; this.yawRate = 0; this.drift = 0; this.energy = 1;
     this.steerS = 0; this.odometer = 0; this.airborne = 0; this.boosting = false;
     this.throttleVis = 0; this.shake = 0; this.groundY = 0; this.hit = 0; this.overLiquid = null;
     this.spec = VEHICLES.ship_executioner;
@@ -117,14 +137,15 @@ export class Vehicle {
     this.type = key; this.spec = VEHICLES[key];
     const paint = PAINTS.find((p) => p.id === paintId) || PAINTS[0];
     const job = (this.job = (this.job || 0) + 1);
-    const md = await model(key);
+    const bike = this.spec.kind === 'bike';
+    const md = await model(key, bike ? bikePalette(paint) : undefined);
     if (job !== this.job) return; // a newer choice was made while this one loaded
     if (this.mesh) { this.bodyPivot.remove(this.mesh); this.mesh.traverse((o) => { if (o.material) o.material.dispose(); }); }
     for (const f of this.flames) this.bodyPivot.remove(f);
     const g = new THREE.Group();
     const s = this.spec.len / Math.max(md.size.x, md.size.z);
     for (const part of md.parts) {
-      const m = new THREE.Mesh(part.geometry, shipMaterial(part.map, paint));
+      const m = new THREE.Mesh(part.geometry, bike ? bikeMaterial() : shipMaterial(part.map, paint));
       m.castShadow = true;
       g.add(m);
     }
@@ -159,7 +180,15 @@ export class Vehicle {
       const ap = autopilot.control(this, road, traffic);
       throttle = ap.throttle; brake = ap.brake; steer = ap.steer; boost = false;
     }
-    this.boosting = boost && throttle > 0.1;
+    // boost runs on a charge that refills while you cruise
+    if (this.energy === undefined) this.energy = 1;
+    if (this.energy < 0.02) this._empty = true; else if (this.energy > 0.25) this._empty = false;
+    this.boosting = boost && throttle > 0.1 && !this._empty;
+    this.energy = clamp(this.energy + dt * (this.boosting ? -1 / 7 : 1 / 11), 0, 1);
+    // braking while turning hard at speed lets the tail slide out
+    const slide = !this.calm && brake > 0.3 && Math.abs(steer) > 0.4 && this.speed > 22;
+    this.drift += ((slide ? 1 : 0) - (this.drift || 0)) * Math.min(1, dt * (slide ? 5 : 2.5));
+    if (slide) brake *= 0.35;
     const fx = Math.sin(this.yaw), fz = -Math.cos(this.yaw);
     const rx = Math.cos(this.yaw), rz = Math.sin(this.yaw);
     let vF = this.vel.x * fx + this.vel.z * fz;
@@ -179,9 +208,9 @@ export class Vehicle {
     this.steerS += (steer - this.steerS) * Math.min(1, dt * 7);
     const sp = clamp(Math.abs(vF) / s.vmax, 0, 1.6);
     const steerRate = lerp(s.steerLo, s.steerHi, Math.min(1, sp)) * (sp < 0.08 ? 0.5 + sp * 6 : 1);
-    this.yawRate = this.steerS * steerRate * (vF < -0.5 ? -1 : 1);
+    this.yawRate = this.steerS * steerRate * (vF < -0.5 ? -1 : 1) * (1 + 0.45 * (this.drift || 0));
     this.yaw += this.yawRate * dt;
-    const grip = this.boosting ? s.grip * 0.65 : s.grip;
+    const grip = (this.boosting ? s.grip * 0.65 : s.grip) * (1 - 0.72 * (this.drift || 0));
     vR *= Math.exp(-grip * dt);
     const nfx = Math.sin(this.yaw), nfz = -Math.cos(this.yaw), nrx = Math.cos(this.yaw), nrz = Math.sin(this.yaw);
     this.vel.x = nfx * vF + nrx * vR;
