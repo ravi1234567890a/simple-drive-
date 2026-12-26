@@ -8,6 +8,7 @@ import { join, extname } from 'node:path';
 const root = new URL('..', import.meta.url).pathname;
 await build({ entryPoints: [join(root, 'src/main.js')], bundle: true, minify: true, format: 'iife', target: 'es2020', outfile: join(root, 'game.js'), logLevel: 'warning' });
 
+if (process.argv.includes('--code-only')) { console.log('game.js', (statSync(join(root, 'game.js')).size / 1024).toFixed(0), 'KB (asset packs not rebuilt)'); process.exit(0); }
 const MIME = { '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.glb': 'model/gltf-binary', '.json': 'application/json', '.ogg': 'audio/ogg', '.bin': 'application/octet-stream' };
 const pack = {}, sounds = {};
 (function walk(dir, rel) {

@@ -19,6 +19,7 @@ import { Post } from './post.js';
 import { loadActors } from './actors.js';
 import { Life } from './life.js';
 import { Grass } from './grass.js';
+import { Flare } from './flare.js';
 
 const QUALITY = {
   low: { rain: 2400, pr: 1.0, view: 950, lod0: 190, lod1: 430, lod2: 760, props: 420, detail: 140, density: 0.6, segs: [64, 32, 16, 8], post: false, shadows: false, weather: 900, life: 0.4, grass: 0, shadowMap: 0, shadowSize: 0, budget: 4, cars: 5, ships: 2 },
@@ -74,11 +75,13 @@ applySize();
 
 const env = new Env(scene, renderer);
 const post = new Post(renderer);
+const flare = new Flare();
 renderer.info.autoReset = false;
 function drawFrame() {
   renderer.info.reset();
   renderer.render(scene, camera);
   if (post.on && qualityPreset().post) post.render(camera, env.skyMat.uniforms.uSun.value, LOOK.uHazeSun.value, env.day, env.weather, env.rain, rig.cabin && !snowy() ? rainNow : 0, simTime);
+  flare.render(renderer);
 }
 const input = new Input(canvas);
 const audio = new Sound(S.mix); audio.station = S.station; audio.gaps = S.gaps; audio.noiseType = S.noiseType;
@@ -398,6 +401,7 @@ function step(dt, draw) {
   if (live) { world.animate(dt, simTime); life.update(dt, vehicle, camera, env.day, env.horizon); }
   if (grass) grass.update(camera, 2.5);
   env.update(dt, camera, vehicle.pos, q.view, world.liquidMat, simTime);
+  flare.update(dt, camera, env.skyMat.uniforms.uSun.value, (S.flare !== false ? 1 : 0) * Math.max(0, env.day - 0.05) * (1 - env.weather * 0.9) * (1 - Math.min(1, rainNow * 1.6)) * (rig.cabin ? 0.6 : 1), world);
   const pr = renderer.getPixelRatio();
   rain.update(live ? dt : 0, camera, snowy() ? 0 : rainNow, env.horizon, env.day);
   weather.update(dt, camera, simTime, env.day, pr);
@@ -444,6 +448,7 @@ function tuneQuality(rawDt) {
     LOOK.lkNoise.value = perlin;
     const [city] = await Promise.all([cityTextures(), loadActors()]);
     shared = { perlin, water_normal, ice, plaster, metal, spark: spark1, ...city };
+    await flare.init();
     await vehicle.init(S.quality === 'low' ? 'low' : 'med');
     await vehicle.setType(S.vehicle, S.paint);
     weather = new Weather(scene, qualityPreset().weather, sprites);

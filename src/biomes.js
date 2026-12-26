@@ -15,7 +15,7 @@ export const PLANETS = [
   {
     id: 'tashari', name: 'Tashari', kind: 'Canyon desert',
     blurb: 'Honey-coloured dunes, boulder fields and quiver trees under two pale moons.',
-    skies: { dawn: 'qwantani_sunrise', day: 'kloofendal_48d_partly_cloudy', sunset: 'qwantani_sunset', night: 'qwantani_night' }, skyTint: '#ffffff',
+    skies: { dawn: 'qwantani_sunrise', day: 'kloofendal_48d_partly_cloudy', sunset: 'qwantani_sunset', night: 'rogland_clear_night' }, skyTint: '#ffffff',
     moons: [{ az: -0.5, el: 0.27, deg: 12, tint: '#f3e3cf' }, { az: -0.14, el: 0.5, deg: 4, tint: '#d8c4e0' }],
     suns: [{ daz: 0.085, del: -0.03, size: 0.07, k: 1.1, tint: '#ffcf96' }], // twin suns
     mist: [0.0050, 18], terrain: { shape: 'desert', water: null },
@@ -44,7 +44,7 @@ export const PLANETS = [
   {
     id: 'verdaan', name: 'Verdaan', kind: 'Forest moon',
     blurb: 'Tall firs, ferny verges and quiet lakes, with a huge neighbour world overhead.',
-    skies: { dawn: 'belfast_sunset', day: 'sunflowers', sunset: 'qwantani_sunset', night: 'qwantani_night' }, skyTint: '#ffffff',
+    skies: { dawn: 'belfast_sunset', day: 'sunflowers', sunset: 'qwantani_sunset', night: 'dikhololo_night' }, skyTint: '#ffffff',
     moons: [{ az: -0.42, el: 0.25, deg: 21, tint: '#bcd6e6' }],
     mist: [0.0110, 15], terrain: { shape: 'forest', water: 'water', level: 0 },
     tex: { g1: 'sparse_grass', g2: 'leafy_grass', rock: 'aerial_rocks_02', road: 'stony_dirt_path' },
@@ -92,7 +92,7 @@ export const PLANETS = [
   {
     id: 'ashfall', name: 'Ashfall', kind: 'Ember world',
     blurb: 'Dark basalt and slow orange rivers under a warm, smoky sky.',
-    skies: { dawn: 'belfast_sunset', day: 'rosendal_park_sunset', sunset: 'wasteland_clouds', night: 'qwantani_night' }, skyTint: '#ffd0b4', skyTints: { sunset: '#ffd9cc' }, haze: 0.85,
+    skies: { dawn: 'belfast_sunset', day: 'rosendal_park_sunset', sunset: 'wasteland_clouds', night: 'rogland_clear_night' }, skyTint: '#ffd0b4', skyTints: { sunset: '#ffd9cc' }, haze: 0.85,
     moons: [{ az: -0.45, el: 0.36, deg: 15, tint: '#e8a07c' }],
     mist: [0.0060, 15], terrain: { shape: 'volcanic', water: 'lava', level: -7 },
     tex: { g1: 'burned_ground_01', g2: 'seaside_rock', rock: 'dark_rock_02', road: 'dark_rock', lava: 'cracked_red_ground' },
@@ -113,7 +113,7 @@ export const PLANETS = [
   {
     id: 'saltreach', name: 'Coralline', kind: 'Pink flats',
     blurb: 'Endless rose-coloured flats, wind-carved stones and candy skies.',
-    skies: { dawn: 'qwantani_dawn', day: 'wasteland_clouds', sunset: 'qwantani_dusk_2', night: 'qwantani_night' }, skyTint: '#fff4f6',
+    skies: { dawn: 'qwantani_dawn', day: 'wasteland_clouds', sunset: 'qwantani_dusk_2', night: 'rogland_clear_night' }, skyTint: '#fff4f6',
     moons: [{ az: -0.4, el: 0.3, deg: 18, tint: '#ffd3dc' }, { az: -0.02, el: 0.5, deg: 5, tint: '#c9e6e6' }],
     mist: [0.0070, 11], terrain: { shape: 'salt', water: null },
     tex: { g1: 'mud_cracked_dry_03', g2: 'dry_ground_01', rock: 'rock_boulder_dry', road: 'sand_03' },
