@@ -5,6 +5,7 @@ import { makeSkyMaterial, makeMoonMaterial } from './materials.js';
 import { A, skyTexture } from './assets.js';
 import { LOOK } from './look.js';
 import { clamp } from './noise.js';
+import { glowMaterial } from './vehicle.js';
 
 export const PRESETS = ['dawn', 'day', 'sunset', 'night'];
 export const PRESET_LABEL = { dawn: 'Dawn', day: 'Day', sunset: 'Sunset', night: 'Night' };
@@ -55,6 +56,12 @@ export class Env {
       g.renderOrder = -900; g.frustumCulled = false; g.userData.b = b; g.rotation.set(0.3, b.az * 2 + 1, 0.2);
       this.bodies.add(g);
     }
+    // worlds with more than one sun: extra suns hang beside the one in the sky photo
+    if (this.suns) for (const g of this.suns) { this.scene.remove(g); g.material.dispose(); }
+    this.suns = (planet.suns || []).map((sd) => {
+      const g = new THREE.Mesh(this.sunGeo || (this.sunGeo = new THREE.PlaneGeometry(1, 1)), glowMaterial(sd.tint));
+      g.renderOrder = -890; g.frustumCulled = false; g.userData.s = sd; this.scene.add(g); return g;
+    });
     this.cur = this._params(preset || this.preset); this.preset = preset || this.preset;
     this.next = null; this.fade = 1;
     this._applySky();
@@ -155,6 +162,15 @@ export class Env {
       g.position.set(Math.cos(bd.el) * Math.sin(bd.az), Math.sin(bd.el), -Math.cos(bd.el) * Math.cos(bd.az)).multiplyScalar(dist).add(camera.position);
       g.scale.setScalar(dist * Math.tan((bd.deg * Math.PI) / 360));
       g.material.uniforms.uSun.value.copy(sd).y += 0.35; g.material.uniforms.uDay.value = this.day; g.visible = R < 0.6; g.material.blendDst = this.day > 0.4 ? THREE.OneMinusSrcColorFactor : THREE.OneMinusSrcAlphaFactor; // daylight moons can only brighten the sky
+    }
+    if (this.suns.length) { // the second sun follows the first across the sky, a little to one side
+      const az = Math.atan2(sd.x, -sd.z), el = Math.asin(clamp(sd.y, -1, 1));
+      for (const g of this.suns) {
+        const o = g.userData.s, e2 = el + o.del, a2 = az + o.daz, vis = this.day * (1 - this.weather * 0.8) * (1 - R) * clamp((e2 + 0.01) / 0.05, 0, 1);
+        g.visible = vis > 0.02;
+        g.position.set(Math.cos(e2) * Math.sin(a2), Math.sin(e2), -Math.cos(e2) * Math.cos(a2)).multiplyScalar(dist).add(camera.position);
+        g.scale.setScalar(dist * o.size); g.material.uniforms.uK.value = vis * o.k;
+      }
     }
     this.renderer.toneMappingExposure = 1;
     if (liquidMat) {

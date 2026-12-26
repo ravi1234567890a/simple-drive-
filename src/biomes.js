@@ -17,6 +17,7 @@ export const PLANETS = [
     blurb: 'Honey-coloured dunes, boulder fields and quiver trees under two pale moons.',
     skies: { dawn: 'qwantani_sunrise', day: 'kloofendal_48d_partly_cloudy', sunset: 'qwantani_sunset', night: 'qwantani_night' }, skyTint: '#ffffff',
     moons: [{ az: -0.5, el: 0.27, deg: 12, tint: '#f3e3cf' }, { az: -0.14, el: 0.5, deg: 4, tint: '#d8c4e0' }],
+    suns: [{ daz: 0.085, del: -0.03, size: 0.07, k: 1.1, tint: '#ffcf96' }], // twin suns
     mist: [0.0050, 18], terrain: { shape: 'desert', water: null },
     tex: { g1: 'sand_01', g2: 'rocks_ground_05', rock: 'cliff_side', road: 'rocky_trail_02' },
     tint: { g1: '#dcb58a', g2: '#cda27c', rock: '#c48d66', road: '#b7906f' },
@@ -32,7 +33,9 @@ export const PLANETS = [
       { m: R('namaqualand_stones_01_1'), layer: 'near', density: 600, verge: 1.4, h: [0.12, 0.5], clear: 8.2, col: '#d8a273' },
       { m: R('pebble_a', 'pebble_b', 'pebble_c'), layer: 'near', density: 2600, verge: 6, reach: 46, h: [0.1, 0.9], clear: 8, col: '#cf9a6c', sink: 0.2, accept: (m, r) => 0.25 + r },
       { m: V('lucida', 'shrub_a'), layer: 'mid', density: 420, h: [0.9, 2.4], clear: 11, bright: 1.6, groups: 5 },
-      { m: ['qs_roof_antenna'], layer: 'mid', density: 1, h: [6, 9], clear: 18, collide: 0.15, tint: '#efe4d0', groups: 2 },
+      { m: ['qs_roof_antenna'], layer: 'mid', density: 2.2, h: [6, 9.5], clear: 18, collide: 0.15, tint: '#efe4d0', groups: 4 }, // moisture-farm masts
+      { m: ['qs_house_cylinder', 'qs_geodesicdome', 'qs_house_single'], layer: 'mid', density: 1.4, h: [3.6, 5.6], clear: 20, collide: 0.45, tint: '#efe2cc', flat: true, groups: 2 }, // lonely homesteads out on the sand
+      { m: ['qs_solarpanel_structure', 'kenney_machine-generator'], layer: 'mid', density: 0.7, h: [1.6, 2.6], clear: 18, collide: 0.4, tint: '#e6dac4', groups: 2 },
     ],
     town: { names: ['Dunerest', 'Kessa Wells', 'Old Varn', 'Sandreach', 'Tibra Flats', 'Mirro Station', 'Hallowspring'], houses: [...HOUSES, 'kenney_hangar-rounda', 'kenney_hangar-roundb'], tint: '#fff0d8', plants: V('quiver_b', 'lucida') },
     grass: { key: 'v_dryg_b', col: '#cda66c', h: [0.35, 0.95], n: 0.42, min: 0.02, bare: 0.5 },
@@ -130,6 +133,7 @@ export const PLANETS = [
     traffic: LOCALS, trucks: TRUCKS, ships: SHIPS, weather: 'salt', kick: '#f0c4bc', marker: '#7fe6dc', roadGlow: null,
   },
 ];
+for (const p of PLANETS) p.capital = p.capital || ['ship_imperial', 'ship_zenith', 'ship_omen']; // capital ships high in the sky
 for (const p of PLANETS) Object.assign(p.town, { clutter: CLUTTER, parked: LOCALS, port: ['kenney_hangar-largea', 'ship_zenith', 'ship_imperial', 'ship_omen'], gate: 'kenney_gate-complex' });
 
 export function planetById(id) { return PLANETS.find((p) => p.id === id) || PLANETS[0]; }

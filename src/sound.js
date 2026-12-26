@@ -9,6 +9,9 @@ export const STATIONS = {
     ['lofi_two_hour_delay', '2 Hour Delay', H], ['lofi_everything', 'Everything You Ever Dreamed', H], ['lofi_something_air', 'Something In the Air', H], ['lofi_a_little_shade', 'A Little Shade', H],
     ['lofi_fire_place', 'Fire Place', H], ['lofi_winter_blues', 'Winter Blues', H], ['lofi_yesterday', 'Yesterday', H], ['lofi_letting_go', 'Letting Go Of The Past', H], ['lofi_clouds', 'Clouds', H],
     ['lofi_chill_inspired', 'Chill lofi inspired', 'omfgdude, loop edit by qubodup']] },
+  galactic: { name: 'Galactic', tracks: [ // sweeping orchestral space music (CC0, OpenGameArt)
+    ['orch_legend', 'A Legend Will Rise', 'CodeManu'], ['orch_bright_stars', 'Bright Stars', 'Gena Sealov'], ['orch_negev_desert', 'Desert Calmness', 'Dizzy Crow'],
+    ['orch_heroic_stance', 'Heroic Stance', 'Louswan'], ['orch_long_strings', 'Longstringorchestra 1', 'Tozan'], ['orch_alone_stars', 'Alone with the Stars', 'Tsorthan Grove']] },
   space: { name: 'Space', tracks: [['out_there', 'Space Music: Out There', 'yd'], ['calm_track', 'Calm Track', 'pmiller'], ['desert_plains', 'Caught in the Desert Plains', 'Tozan']] },
   off: { name: 'Nature only', tracks: [] },
 };
@@ -184,6 +187,7 @@ export class Sound {
   }
   hit(strength) { if (this.ctx && strength > 0.15) this._puff(0.45, 0.35 * strength, 500, 200, 0.02); }
   whoosh(dur = 2.6, vol = 0.35) { if (this.ctx) this._puff(dur, vol, 250, 1600, dur * 0.5); }
+  capital() { if (this.ctx && !this.scene.calm) this._puff(10, 0.075, 55, 150, 4); } // a deep, distant rumble as a capital ship comes into view
   flyby(big) { if (this.ctx && !this.scene.calm) this._puff(big ? 4 : 2.4, big ? 0.14 : 0.1, big ? 110 : 260, big ? 420 : 1100, big ? 1.9 : 1.1); }
   _puff(dur, vol, f0, f1, attack) {
     const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noiseB.pink;

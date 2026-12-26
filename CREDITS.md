@@ -24,7 +24,7 @@ Downloaded from the `zuujis-cc0/polyhaven-*` mirrors on GitHub.
 
 ## Quaternius (CC0), quaternius.com
 
-- *Ultimate Spaceships*: the speeders, traffic and ships overhead (`ship_*`).
+- *Ultimate Spaceships*: the speeders, traffic, ships overhead, squadrons, landing freighters and the capital ships (`ship_*`, scaled up).
 - *Ultimate Space Kit*: domes and houses (`qs_*`).
 - *Cyberpunk Game Kit* and *Modular Sci-Fi pack*: street lamps, rooftop gear, crates, statues, drones and small robots (`prop_*`, actors).
 - *Ultimate Modular Men* and *Women*: townsfolk. *Animated Mech Pack*: big robots.
@@ -69,8 +69,18 @@ Trimmed, filtered, levelled and cross-faded into loops (`tools/asset-prep/sounds
 - **Lo-fi** by HoliznaCC0, from the collections `lo-fi-and-chill-collection`, `sad-lo-fi-lofi-collectioni` and `happy-lo-fi-lofi-collection`: First Snow, Morning Coffee, Snow Drift, Glad To Be Stuck Inside, 2 Hour Delay, Everything You Ever Dreamed, Something In the Air, A Little Shade, Fire Place, Winter Blues, Yesterday, Letting Go Of The Past, Clouds.
 - **"Chill lofi inspired"** by omfgdude, loop edit by qubodup.
 - **Space:** "Space Music: Out There" by yd, "Calm Track" by pmiller, "Caught in the Desert Plains" by Tozan.
+- **Galactic** (orchestral), files `assets/music/orch_*`, pages at `https://opengameart.org/content/NAME`:
 
-All sounds and music were downloaded from the `zuujis-cc0/opengameart-*` mirrors on GitHub, and every track was brought to the same loudness.
+| File | Title | Author | Page |
+|---|---|---|---|
+| orch_legend | A Legend Will Rise (Orchestral) | CodeManu | a-legend-will-rise-orchestral |
+| orch_bright_stars | Bright Stars | Gena Sealov | bright-stars |
+| orch_negev_desert | Desert calmness and fighting (orchestral), the "Negev Desert Loop" part, looped four times | Dizzy Crow | desert-calmness-and-fighting-orchestral-141 |
+| orch_heroic_stance | Heroic Stance | Louswan | heroic-stance |
+| orch_long_strings | Longstringorchestra 1 | Tozan | longstringorchestra-1 |
+| orch_alone_stars | Alone with the Stars | Tsorthan Grove | alone-with-the-stars |
+
+All sounds and music were downloaded from the `zuujis-cc0/opengameart-*` mirrors on GitHub, and every track was brought to the same loudness (-21 LUFS).
 
 ## three.js (MIT)
 
@@ -79,4 +89,4 @@ All sounds and music were downloaded from the `zuujis-cc0/opengameart-*` mirrors
 
 ## Sound effects
 
-The engine hum, rushing air, passing ships and the optional brown and pink noise are made live with the Web Audio API. Raindrops on the window are a shader effect, not a texture.
+The engine hum, rushing air, passing ships, the capital ships' distant rumble and the optional brown and pink noise are made live with the Web Audio API. Raindrops on the window are a shader effect, not a texture. The second sun on Tashari and the ships' engine and running lights are glows drawn by a shader.

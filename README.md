@@ -45,7 +45,7 @@ If it feels slow, set Graphics to **Low** in the menu. **Auto** adjusts by itsel
 
 ## Planets
 
-- **Tashari:** honey-coloured canyon desert under two pale moons.
+- **Tashari:** honey-coloured canyon desert under twin suns and two pale moons, dotted with lonely homesteads and moisture-farm masts.
 - **Verdaan:** a forest moon with tall firs, ferny verges and lakes.
 - **Kryos:** snowfields, frozen lakes and dark firs.
 - **Ashfall:** basalt plains with slow rivers of lava.
@@ -57,6 +57,17 @@ If it feels slow, set Graphics to **Low** in the menu. **Auto** adjusts by itsel
 - **Cities** come up every few kilometres: towers with lit windows, neon signs, markets, crowds, robots and lanes of flying traffic. Lamps and windows come on at dusk. Small towns sit in between.
 - **Wildlife** differs by planet: deer, wolves, horses, dinosaur-like grazers, giant sauropods on the horizon, and flocks of birds. Shy animals run if you get close.
 - **Grass** ripples in the wind around you on Medium graphics and up.
+
+## Ships
+
+- **Capital ships:** every few minutes a starship hundreds of metres long drifts across the sky beside the lane, with fighters circling it. It keeps pace a little slower than you, so it slides past over a couple of minutes. Its engines and running lights glow at night.
+- **Squadrons:** now and then a V of fighters sweeps low over the lane toward you. They stay away in study mode.
+- **Spaceports:** freighters come down beside towns with a spaceport, rest with their engines idling, then climb away.
+- Setting **Traffic** to 0 in the menu turns all of these off.
+
+## Music
+
+Pick a station in the pause menu (Esc) or in study mode's Sounds panel: **Galactic** (sweeping orchestral space music, the default for new players), **Lo-fi**, **Space** or nature only.
 
 ## Build from source
 
