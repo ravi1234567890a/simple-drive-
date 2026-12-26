@@ -2,7 +2,7 @@
 // Heavy work runs as small generator jobs inside a per-frame time budget (no hitches).
 import * as THREE from 'three';
 import { makeHeightFn } from './biomes.js';
-import { Road, ROAD_HALF, SHOULDER, CORE, BLEND, DS, MAXWIDE } from './road.js';
+import { Road, ROAD_HALF, SHOULDER, CORE, BLEND, DS, MAXWIDE, DECK } from './road.js';
 import { makeTerrainMaterial, makeRoadMaterial, makeLiquidMaterial } from './materials.js';
 import { MaterialBank } from './assets.js';
 import { patch } from './look.js';
@@ -30,6 +30,9 @@ export class World {
     this.postMat = patch(new THREE.MeshLambertMaterial({ color: 0xb9b0a4 }), null, 'std');
     this.postGeo = new THREE.CylinderGeometry(0.09, 0.13, 1.7, 6).translate(0, 0.85, 0);
     this.lightGeo = new THREE.SphereGeometry(0.17, 8, 6).translate(0, 1.8, 0);
+    // bridges: concrete photo (Poly Haven) on decks and pillars, with a glowing strip along the rails
+    this.deckMat = patch(new THREE.MeshLambertMaterial({ map: T.c_concrete || T.plaster, color: new THREE.Color(planet.town.tint).lerp(new THREE.Color('#d8d2c8'), 0.5) }), null, 'deck'); this.deckMat.side = THREE.DoubleSide;
+    this.pillarGeo = new THREE.CylinderGeometry(1.25, 1.6, 1, 10, 1).translate(0, 0.5, 0);
     this.chunks = new Map();
     this.blocks = new Map();
     this.towns = new Map();
@@ -50,7 +53,7 @@ export class World {
       if (o.isInstancedMesh) o.dispose();
       else if (o.isMesh && o.geometry && !o.userData.shared) o.geometry.dispose();
     });
-    for (const t of this.towns.values()) if (t.air) t.air.dispose(); this.kit.dispose(); this.bank.dispose(); this.terrainMat.dispose(); this.roadMat.dispose(); this.postMat.dispose(); this.glowMat.dispose();
+    for (const t of this.towns.values()) if (t.air) t.air.dispose(); this.kit.dispose(); this.bank.dispose(); this.terrainMat.dispose(); this.roadMat.dispose(); this.postMat.dispose(); this.glowMat.dispose(); this.deckMat.dispose(); this.pillarGeo.dispose();
     this.postGeo.dispose(); this.lightGeo.dispose();
     if (this.liquidMat) this.liquidMat.dispose();
   }
@@ -461,11 +464,14 @@ export class World {
     const mesh = new THREE.Mesh(geo, this.roadMat);
     mesh.receiveShadow = this.opts.shadows;
     g.add(mesh);
+    this._bridge(g, k0, n, ox, oz);
+    this._gates(g, k0, ox, oz);
     const spots = [];
     for (let i = 0; i < BLOCK; i += 12) {
       const k = k0 + i, h = r.hd[k], side = (Math.floor(k / 12) & 1) ? 1 : -1;
       if (r.wide[k] > 1) continue; // towns have their own buildings
-      spots.push([r.x[k] + Math.cos(h) * (W + 1.2) * side - ox, r.y[k], r.z[k] + Math.sin(h) * (W + 1.2) * side - oz]);
+      const off = r.br[k] > 0.05 ? DECK - 0.35 : W + 1.2; // on a bridge the lamps stand on the rail
+      spots.push([r.x[k] + Math.cos(h) * off * side - ox, r.y[k] + (r.br[k] > 0.05 ? 0.9 : 0), r.z[k] + Math.sin(h) * off * side - oz]);
     }
     if (spots.length) {
       const posts = new THREE.InstancedMesh(this.postGeo, this.postMat, spots.length);
@@ -478,6 +484,72 @@ export class World {
     g.traverse((o) => { o.matrixAutoUpdate = false; o.updateMatrix(); });
     this.group.add(g);
     return g;
+  }
+
+  // a tall ring gate over the lane every 1.2 km, on straight stretches away from towns and bridges
+  _gates(g, k0, ox, oz) {
+    const r = this.road, md = this.models['kenney_gate-simple']; if (!md) return;
+    const list = [];
+    for (let k = k0; k < k0 + BLOCK; k++) {
+      if (k % 50 !== 25 || k < 40 || Math.abs(k - (this._lastGate || -1e9)) < 280) continue;
+      let ok = true;
+      for (let j = k - 25; j <= k + 25 && ok; j++) if (r.wide[j] > 0.5 || r.br[j] > 0) ok = false;
+      let dh = r.hd[k + 8] - r.hd[k - 8]; if (Math.abs(dh) > 0.12) ok = false;
+      if (!ok) continue;
+      const s = 36 / md.size.x;
+      list.push({ x: r.x[k], y: r.y[k] - 1.2, z: r.z[k], s, yaw: -r.hd[k], b: 1 });
+      this._lastGate = k; this.gates = this.gates || []; this.gates.push(k);
+    }
+    if (list.length) this._instances(g, md, list, { tint: this.planet.town.tint }, ox, oz, 'mid');
+  }
+
+  // a deck with low rails where the lane crosses a gully or a lake, on pillars down to the ground
+  _bridge(g, k0, n, ox, oz) {
+    const r = this.road; let any = false;
+    for (let i = 0; i < n; i++) if (r.br[k0 + i] > 0.02) { any = true; break; }
+    if (!any) return;
+    const P = [], U = [], N = [], I = [], G = [], GI = [];
+    const D = DECK, T = 1.5, RH = 0.95, RW = 0.35;
+    // cross-section, outside going round: [offset, height, normal x, normal y]
+    const sec = [[-D, -T, -1, 0], [-D, RH, -1, 0], [-D, RH, 0, 1], [-D + RW, RH, 0, 1], [-D + RW, RH, 1, 0], [-D + RW, -0.12, 1, 0], [-D + RW, -0.12, 0, 1], [D - RW, -0.12, 0, 1],
+      [D - RW, -0.12, -1, 0], [D - RW, RH, -1, 0], [D - RW, RH, 0, 1], [D, RH, 0, 1], [D, RH, 1, 0], [D, -T, 1, 0], [D, -T, 0, -1], [-D, -T, 0, -1]];
+    let run = -1, v0 = 0;
+    for (let i = 0; i < n; i++) {
+      const k = k0 + i, on = r.br[k] > 0.02 || (i > 0 && r.br[k - 1] > 0.02);
+      if (!on) { run = -1; continue; }
+      const h = r.hd[k], rx = Math.cos(h), rz = Math.sin(h), y = r.y[k], s = (k - k0) * DS;
+      const base = P.length / 3;
+      for (let c = 0; c < sec.length; c++) {
+        const [o, hh, nx, ny] = sec[c];
+        P.push(r.x[k] + rx * o - ox, y + hh, r.z[k] + rz * o - oz); N.push(rx * nx, ny, rz * nx);
+        U.push(ny !== 0 ? o / 6 : s / 6, ny !== 0 ? s / 6 : hh / 6);
+      }
+      if (run >= 0) for (let c = 0; c < sec.length; c += 2) { const a = v0 + c, b = base + c; I.push(a, b, a + 1, a + 1, b, b + 1); }
+      // glow strip on the inside top edge of each rail
+      const gb = G.length / 3;
+      for (const sd of [-1, 1]) { const o = sd * (D - RW - 0.02); G.push(r.x[k] + rx * o - ox, y + RH - 0.12, r.z[k] + rz * o - oz, r.x[k] + rx * o - ox, y + RH - 0.02, r.z[k] + rz * o - oz); }
+      if (run >= 0) for (const q of [0, 2]) { const a = run + q, b = gb + q; GI.push(a, b, a + 1, a + 1, b, b + 1, a, a + 1, b, a + 1, b + 1, b); }
+      run = gb; v0 = base;
+    }
+    if (!I.length) return;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+    geo.setIndex(I); geo.computeBoundingSphere();
+    const deck = new THREE.Mesh(geo, this.deckMat); deck.castShadow = deck.receiveShadow = this.opts.shadows; g.add(deck);
+    const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(G, 3)); gg.setIndex(GI); gg.computeBoundingSphere();
+    g.add(new THREE.Mesh(gg, this.glowMat));
+    // pillars every 28 m where the drop is real
+    const pil = [], lvl = this.planet.terrain.water ? this.planet.terrain.level : -1e9;
+    for (let i = 3; i < n; i += 7) {
+      const k = k0 + i; if (r.br[k] < 0.7) continue;
+      const y = r.y[k] - T, gnd = Math.max(this.hf.H(r.x[k], r.z[k]), lvl - 6) - 1.5;
+      if (y - gnd < 2.5) continue;
+      for (const sd of [-1, 1]) { const o = sd * (D - 2.2), h = r.hd[k]; _m.compose(_p.set(r.x[k] + Math.cos(h) * o - ox, gnd, r.z[k] + Math.sin(h) * o - oz), _q.identity(), _s.set(1, y - gnd, 1)); pil.push(_m.clone()); }
+    }
+    if (pil.length) {
+      const im = new THREE.InstancedMesh(this.pillarGeo, this.deckMat, pil.length); im.userData.shared = true;
+      pil.forEach((m, i) => im.setMatrixAt(i, m)); im.computeBoundingSphere(); im.castShadow = im.receiveShadow = this.opts.shadows; g.add(im);
+    }
   }
 
   collide(x, z, radius, out) {

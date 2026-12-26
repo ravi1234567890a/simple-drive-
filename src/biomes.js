@@ -139,7 +139,7 @@ for (const p of PLANETS) Object.assign(p.town, { clutter: CLUTTER, parked: LOCAL
 export function planetById(id) { return PLANETS.find((p) => p.id === id) || PLANETS[0]; }
 
 export function planetModelKeys(p) {
-  const s = new Set();
+  const s = new Set(['kenney_gate-simple']);
   for (const pr of p.props) for (const m of pr.m) { s.add(m); }
   for (const k of [...p.town.houses, ...p.town.clutter, ...p.town.parked, ...p.town.port, p.town.gate, p.grass.key, ...CITY_PROPS, ...p.town.plants, ...p.traffic, ...p.trucks, ...p.ships]) s.add(k);
   return [...s];

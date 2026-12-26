@@ -110,6 +110,7 @@ totalEmissiveRadiance += vec3( 1.0, 0.32, 0.06 ) * pow( smoothstep( uLava + 9.0,
   return m;
 }
 
+const ROAD_HALF_W = 9.2; // ROAD_HALF + SHOULDER (road.js)
 export function makeRoadMaterial(planet, T, inner) {
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const glow = planet.roadGlow;
@@ -117,7 +118,7 @@ export function makeRoadMaterial(planet, T, inner) {
     tRoad: { value: T.road }, tNoise: { value: T.perlin },
     aRoad: { value: hex(planet.tint.road) }, cRoad: { value: gainTo(planet.tex.road, planet.tint.road) }, sRoad: { value: planet.scale.road },
     cGlow: { value: hex(glow || '#000000').multiplyScalar(1.6) }, uGlow: { value: glow ? 1 : 0 },
-    uInner: { value: inner },
+    uInner: { value: inner }, cStud: { value: hex(planet.marker).multiplyScalar(1.4) }, uNight: LOOK.uNight,
   };
   m.userData.uniforms = uniforms;
   patch(m, (s) => {
@@ -128,6 +129,7 @@ export function makeRoadMaterial(planet, T, inner) {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform sampler2D tRoad; uniform sampler2D tNoise; uniform vec3 cRoad; uniform float sRoad; uniform vec3 cGlow; uniform float uGlow; uniform float uInner;
+uniform vec3 cStud; uniform float uNight; uniform float uTime;
 varying vec3 vRuv; uniform vec3 aRoad;
 ${SOFT}`)
       .replace('#include <map_fragment>', `
@@ -146,7 +148,18 @@ diffuseColor.rgb *= tc;`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 float gl = smoothstep( 0.04, 0.0, abs( edge - uInner * 0.94 ) );
 float dash = step( 0.45, fract( vRuv.y / 9.0 ) );
-totalEmissiveRadiance += cGlow * gl * uGlow * ( 0.55 + 0.45 * dash );`);
+totalEmissiveRadiance += cGlow * gl * uGlow * ( 0.55 + 0.45 * dash );
+// repulsor guide studs set into both lane edges, every 6 m; after dusk a slow wave of light runs ahead along them
+{
+  float w = ${(ROAD_HALF_W).toFixed(2)}; // half width of the ribbon in metres
+  vec2 q = vec2( ( fract( vRuv.y / 6.0 ) - 0.5 ) * 6.0, ( edge - uInner * 0.985 ) * w );
+  float px = max( fwidth( vRuv.y ), 0.02 );
+  float stud = 1.0 - smoothstep( 0.1, 0.1 + px * 1.5, length( q ) );
+  float wave = pow( 0.5 + 0.5 * sin( ( vRuv.y - uTime * 26.0 ) / 60.0 * 6.2832 ), 6.0 );
+  float far = 1.0 - smoothstep( 6.0, 26.0, px * 60.0 );
+  totalEmissiveRadiance += cStud * stud * far * ( 0.25 + 1.4 * uNight * ( 0.35 + 0.65 * wave ) );
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.12 ), stud * 0.6 );
+}`);
   }, 'road');
   return m;
 }

@@ -9,7 +9,8 @@ export const CITY_LEN = 235;         // points (940 m)
 export const TOWN_LEN = 110;         // points (440 m)
 export const CORE = ROAD_HALF + SHOULDER + 1.8; // terrain is perfectly flat inside this
 export const BLEND = 40;             // then blends back to natural terrain
-export const DS = 4;                 // metres between path points
+export const DS = 4;
+export const DECK = ROAD_HALF + SHOULDER + 0.6; // half width of a bridge deck                 // metres between path points
 const CELL = 64;
 const MAX_GRADE = 0.11;
 
@@ -23,6 +24,8 @@ export class Road {
     this.hd = new Float32Array(cap);
     this.mark = new Int32Array(cap);
     this.wide = new Float32Array(cap);
+    this.raw = new Uint8Array(cap);      // the lane is high above the ground (or over water) here
+    this.br = new Float32Array(cap);     // bridge: 0 = on the ground, 1 = a deck on pillars
     this.towns = [];
     this.trng = mulberry32(seed * 7 + 3);
     this.nextTown = 620;
@@ -37,6 +40,7 @@ export class Road {
     if (t.water === 'water') this.floor = t.level + 0.9;
     if (t.water === 'ice') this.floor = t.level + 0.35;
     if (t.water === 'lava') this.floor = t.level + 6;
+    this.liquid = t.water ? t.level : null;
     this.onExtend = null;
     this._near = { d: 1e9, y: 0, i: 0, t: 0, side: 0 };
   }
@@ -80,10 +84,22 @@ export class Road {
         y = yp + clamp((T - yp) * (wd > 1 ? 0.02 : 0.11), -MAX_GRADE * DS, MAX_GRADE * DS);
       }
       if (y < this.floor) y = this.floor;
+      const hc = H(x, z); // a gully or lake under the lane gets a bridge instead of a raised bank
+      this.raw[i] = (wd < 1 && (y - hc > 7.5 || (this.liquid !== null && hc < this.liquid + 0.4 && y - hc > 1.5))) ? 1 : 0;
       this.x[i] = x; this.z[i] = z; this.y[i] = y; this.hd[i] = h;
       if (i > 0) this._insert(i - 1);
     }
     this.count = nTo;
+    // smooth the bridge flag: short dips stay bridged, and decks reach a little past the drop on each end
+    for (let i = Math.max(0, start - 16); i < nTo - 8; i++) {
+      let m = 0;
+      for (let j = Math.max(0, i - 8); j <= Math.min(nTo - 1, i + 8); j++) if (this.raw[j]) { m = Math.max(m, 1 - Math.abs(j - i) / 9); }
+      this.br[i] = m;
+    }
+    for (let i = Math.max(0, start - 16); i < nTo - 8; i++) if (this.br[i] > 0 && this.br[i] < 1) { // spans shorter than ~40 m between bridges are joined
+      let a = i, b = i; while (a > 0 && this.br[a] < 1 && i - a < 12) a--; while (b < nTo - 9 && this.br[b] < 1 && b - i < 12) b++;
+      if (this.br[a] >= 1 && this.br[b] >= 1) this.br[i] = 1;
+    }
     if (this.onExtend && start > 1) {
       let minx = 1e18, minz = 1e18, maxx = -1e18, maxz = -1e18;
       for (let i = start - 1; i < nTo; i++) {
@@ -160,14 +176,19 @@ export class Road {
     const core = CORE + this.wide[near.i] + (this.wide[near.i + 1] - this.wide[near.i]) * near.t;
     if (near.d >= core + BLEND) return H;
     const ry = near.y - 0.15;
-    if (near.d <= core) return ry;
-    const t = smoothstep(core, core + BLEND, near.d);
-    return ry + (H - ry) * t;
+    let h;
+    if (near.d <= core) h = ry;
+    else h = ry + (H - ry) * smoothstep(core, core + BLEND, near.d);
+    const b = this.bridgeAt(near); // under a bridge the ground keeps its own shape
+    if (b > 0 && H < h) h += (H - h) * b * smoothstep(2.5, 7, ry - H);
+    return h;
   }
+  bridgeAt(near) { return near.i < 0 ? 0 : this.br[near.i] + (this.br[near.i + 1] - this.br[near.i]) * near.t; }
 
   groundAt(x, z) {
-    const H = this.hf.H(x, z);
-    return this.heightWith(x, z, H, this.nearest(x, z));
+    const H = this.hf.H(x, z), near = this.nearest(x, z), g = this.heightWith(x, z, H, near);
+    if (near.i >= 0 && near.d < DECK && this.bridgeAt(near) > 0.05) return Math.max(g, near.y - 0.15); // on the deck
+    return g;
   }
 
   // local search around a hint index (cheap tracking for the rider)
