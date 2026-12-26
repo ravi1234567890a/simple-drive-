@@ -87,6 +87,20 @@ All sounds and music were downloaded from the `zuujis-cc0/opengameart-*` mirrors
 - The library is bundled into `game.js`.
 - From its examples: `water_normal`, the small particle sprites, the noise image, and `moon.jpg` (`moon_1024.jpg`, a NASA-based moon map).
 
-## Sound effects
+## Speeder sounds, OpenGameArt (CC0)
 
-The engine hum, rushing air, passing ships, the capital ships' distant rumble and the optional brown and pink noise are made live with the Web Audio API. Raindrops on the window are a shader effect, not a texture. The second sun on Tashari and the ships' engine and running lights are glows drawn by a shader.
+Trimmed, cross-faded into loops and levelled (`tools/asset-prep/engine-sounds.py`). Files are in `assets/amb/`; pages at `https://opengameart.org/content/NAME`, downloaded from the `zuujis-cc0/opengameart-sound-effect-*` mirrors.
+
+| File | Title | Author | Page |
+|---|---|---|---|
+| engine_hum | Hovermobile SFX | Umplix | hovermobile-sfx |
+| engine_boost | Rocket Engine | theMinesAreShakin | rocket-engine |
+| boost_start | Warp Engine Engage Sound | bart | warp-engine-engage-sound |
+| flyby_small, flyby_big | SpaceShipSounds | Nia Mi | spaceshipsounds |
+| whoosh | Air whoosh | pyranostudios | air-whoosh |
+
+The rushing air is the `wind_high` recording above, sped up with the speeder.
+
+## Made in the game
+
+The optional brown and pink noise (a study aid) is made live with the Web Audio API. Raindrops on the window are a shader effect, not a texture. The second sun on Tashari and the ships' engine and running lights are glows drawn by a shader.

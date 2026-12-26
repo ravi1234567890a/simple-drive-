@@ -66,19 +66,21 @@ export class Sound {
     this.master.connect(comp); comp.connect(c.destination);
     this.bus = {};
     for (const [k] of MIX) { if (k === 'music') continue; const g = this.bus[k] = c.createGain(); g.gain.value = this._curve(this.mix[k]); g.connect(this.master); }
-    // soft hover engine: low triangle waves, heavily filtered, so there's no whine
-    this.eng = c.createGain(); this.eng.gain.value = 0; this.engF = c.createBiquadFilter(); this.engF.type = 'lowpass'; this.engF.frequency.value = 220; this.engF.Q.value = 0.4;
+    // engine: a recorded hover-car hum, sped up with the speeder, plus a rocket roar under boost (CC0 recordings)
+    this.eng = c.createGain(); this.eng.gain.value = 0; this.engF = c.createBiquadFilter(); this.engF.type = 'lowpass'; this.engF.frequency.value = 900; this.engF.Q.value = 0.4;
     this.engF.connect(this.eng); this.eng.connect(this.bus.speeder);
-    this.osc = [[46, 1], [69.4, 0.4], [92.6, 0.18]].map(([f, g]) => { const o = c.createOscillator(), a = c.createGain(); o.type = 'triangle'; o.frequency.value = f; a.gain.value = g; o.connect(a); a.connect(this.engF); o.start(); return [o, f]; });
-    // brown / pink noise, only heard if its slider is raised; also the air rushing past
+    this.bst = c.createGain(); this.bst.gain.value = 0; this.bst.connect(this.bus.speeder);
+    this.airF = c.createBiquadFilter(); this.airF.type = 'lowpass'; this.airF.frequency.value = 400; this.airG = c.createGain(); this.airG.gain.value = 0;
+    this.airF.connect(this.airG); this.airG.connect(this.bus.speeder);
+    const loopOf = (name, to, rate = 1) => this._buffer(name).then((b) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.playbackRate.value = rate; s.connect(to); s.start(0, Math.random() * b.duration); return s; }).catch(() => null);
+    this.engSrc = []; loopOf('engine_hum', this.engF).then((s) => s && this.engSrc.push(s)); loopOf('engine_hum', this.engF, 0.5).then((s) => s && this.engSrc.push(s)); // an octave below for weight
+    loopOf('engine_boost', this.bst); loopOf('wind_high', this.airF).then((s) => { this.airSrc = s; }); // the air rushing past is a recording of wind
+    // brown / pink noise, only heard if its slider is raised (a study aid)
     const mk = (pink) => { const b = c.createBuffer(1, c.sampleRate * 9, c.sampleRate), d = b.getChannelData(0); let l = 0, p = [0, 0, 0];
       for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; if (pink) { p[0] = 0.997 * p[0] + 0.03 * w; p[1] = 0.963 * p[1] + 0.0995 * w; p[2] = 0.57 * p[2] + 0.3 * w; d[i] = (p[0] + p[1] + p[2] + 0.1 * w) * 0.28; } else { l = (l + 0.02 * w) / 1.02; d[i] = l * 2.6; } }
       const n = 4000; for (let i = 0; i < n; i++) d[i] = d[i] * (i / n) + d[d.length - n + i] * (1 - i / n); // no click where it loops
       return b; };
     this.noiseB = { brown: mk(false), pink: mk(true) };
-    this.air = c.createBufferSource(); this.air.buffer = this.noiseB.pink; this.air.loop = true; this.air.loopEnd = 9 - 4000 / c.sampleRate;
-    this.airF = c.createBiquadFilter(); this.airF.type = 'lowpass'; this.airF.frequency.value = 400; this.airG = c.createGain(); this.airG.gain.value = 0;
-    this.air.connect(this.airF); this.airF.connect(this.airG); this.airG.connect(this.bus.speeder); this.air.start();
     this._noise();
   }
   _noise() {
@@ -182,22 +184,22 @@ export class Sound {
   engine(k = 1) {
     if (!this.ctx) return;
     const s = this.scene, t = this.ctx.currentTime, v = Math.min(1.6, s.speed), q = (s.calm ? 0.4 : 1) * (s.active ? 1 : 0.35) * k * (s.cabin ? 0.75 : 1);
-    for (const [o, f] of this.osc) o.frequency.setTargetAtTime(f * (1 + v * 0.55 + s.throttle * 0.06 + (s.boost ? 0.2 : 0)), t, 0.5);
-    this.engF.frequency.setTargetAtTime(150 + v * 260 + s.throttle * 60, t, 0.4);
-    this.eng.gain.setTargetAtTime((0.16 + v * 0.08 + s.throttle * 0.06) * q, t, 0.4);
-    this.airF.frequency.setTargetAtTime(400 + v * v * 1500, t, 0.5);
-    this.airG.gain.setTargetAtTime(Math.min(0.5, v * v * 0.34) * (s.calm ? 0.6 : 1) * (s.active ? 1 : 0.4) * k, t, 0.5);
+    const r = 0.62 + v * 0.42 + s.throttle * 0.05 + (s.boost ? 0.12 : 0);
+    this.engSrc.forEach((o, i) => o.playbackRate.setTargetAtTime(r * (i ? 0.5 : 1), t, 0.35));
+    this.engF.frequency.setTargetAtTime((s.cabin ? 450 : 700) + v * 1400 + s.throttle * 300, t, 0.4);
+    this.eng.gain.setTargetAtTime((0.2 + v * 0.12 + s.throttle * 0.08) * q, t, 0.4);
+    this.bst.gain.setTargetAtTime(s.boost && s.active ? 0.32 * q : 0, t, s.boost ? 0.12 : 0.5);
+    if (s.boost && !this._boosted && s.active && !s.calm) this._shot('boost_start', 'speeder', 0.45, { rate: 1.25, cut: 5000 });
+    this._boosted = s.boost;
+    this.airF.frequency.setTargetAtTime(500 + v * v * 2600, t, 0.5);
+    if (this.airSrc) this.airSrc.playbackRate.setTargetAtTime(0.8 + v * 0.4, t, 0.5);
+    this.airG.gain.setTargetAtTime(Math.min(0.7, v * v * 0.45) * (s.calm ? 0.6 : 1) * (s.active ? 1 : 0.4) * (s.cabin ? 0.5 : 1) * k, t, 0.5);
   }
-  hit(strength) { if (this.ctx && strength > 0.15) this._puff(0.45, 0.35 * strength, 500, 200, 0.02); }
-  whoosh(dur = 2.6, vol = 0.35) { if (this.ctx) this._puff(dur, vol, 250, 1600, dur * 0.5); }
-  capital() { if (this.ctx && !this.scene.calm) this._puff(10, 0.075, 55, 150, 4); } // a deep, distant rumble as a capital ship comes into view
-  flyby(big) { if (this.ctx && !this.scene.calm) this._puff(big ? 4 : 2.4, big ? 0.14 : 0.1, big ? 110 : 260, big ? 420 : 1100, big ? 1.9 : 1.1); }
-  _puff(dur, vol, f0, f1, attack) {
-    const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noiseB.pink;
-    f.type = 'lowpass'; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.5); f.frequency.exponentialRampToValueAtTime(f0, t + dur);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
-    s.connect(f); f.connect(g); g.connect(this.bus.speeder); s.start(t, Math.random() * 4); s.stop(t + dur + 0.05);
-  }
+  hit(strength) { if (this.ctx && strength > 0.15) this._shot('whoosh', 'speeder', 0.5 * strength, { rate: 0.45, cut: 500 }); }
+  whoosh(dur = 2.6, vol = 0.35) { if (!this.ctx) return; this._shot('boost_start', 'speeder', vol * 1.4, { rate: 0.8, cut: 4000 }); setTimeout(() => this._shot('whoosh', 'speeder', vol * 1.3, { rate: 0.7, cut: 3000 }), 900); } // into hyperspace
+  capital() { if (this.ctx && !this.scene.calm) this._shot('flyby_big', 'speeder', 0.22, { rate: 0.42, cut: 400 }); } // a deep, distant rumble as a capital ship comes into view
+  flyby(big) { if (this.ctx && !this.scene.calm) this._shot(big ? 'flyby_big' : 'flyby_small', 'speeder', big ? 0.3 : 0.22, { pan: rand(-0.6, 0.6), rate: big ? rand(0.7, 0.85) : rand(0.9, 1.15), cut: big ? 1800 : 5000 }); }
+
 }
 
 // A steady one-second-or-faster clock. Page timers get slowed right down in hidden tabs; a worker's don't.
