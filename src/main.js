@@ -110,6 +110,7 @@ async function buildWorld(planet, keepIdx, keepSpeed) {
   setMsg(`Loading ${planet.name}…`);
   const texNames = { g1: planet.tex.g1, g2: planet.tex.g2, rock: planet.tex.rock, road: planet.tex.road };
   if (planet.tex.lava) texNames.lava = planet.tex.lava;
+  if (planet.tex.beach) texNames.beach = planet.tex.beach;
   const T = { ...shared };
   await Promise.all(Object.entries(texNames).map(async ([k, n]) => { T[k] = await texture(n); }));
   models = await preload(planetModelKeys(planet), planet.palette, (f) => setBar(f * 0.5));

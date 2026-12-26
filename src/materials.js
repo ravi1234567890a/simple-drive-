@@ -18,6 +18,7 @@ export function makeTerrainMaterial(planet, T) {
   const defs = [];
   if (planet.forestFar) defs.push('FOREST_FAR');
   if (planet.lavaGlow) defs.push('LAVA_GLOW');
+  if (planet.tex.beach) defs.push('BEACH');
   const t = planet.tex, ti = planet.tint;
   const uniforms = {
     tG1: { value: T.g1 }, tG2: { value: T.g2 }, tRock: { value: T.rock }, tNoise: { value: T.perlin },
@@ -26,6 +27,7 @@ export function makeTerrainMaterial(planet, T) {
     cFar: { value: hex(planet.forestFar || '#000000') },
     sG1: { value: planet.scale.g1 }, sG2: { value: planet.scale.g2 }, sRock: { value: planet.scale.rock },
     uLava: { value: planet.terrain.level || 0 },
+    tBeach: { value: T.beach || T.g1 }, cBeach: { value: planet.tex.beach ? gainTo(planet.tex.beach, planet.tint.beach) : hex('#ffffff') }, uBeach: { value: planet.beachH || 3 }, sBeach: { value: planet.scale.beach || 8 },
     uRockSlope: { value: new THREE.Vector2(...planet.rockSlope) }, uG2Mix: { value: new THREE.Vector2(...planet.g2Mix) },
   };
   m.userData.uniforms = uniforms;
@@ -42,7 +44,7 @@ vH = ( modelMatrix * vec4( transformed, 1.0 ) ).y;
 vDist = -mvPosition.z;`);
     s.fragmentShader = defs.map((d) => `#define ${d}\n`).join('') + s.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform sampler2D tG1; uniform sampler2D tG2; uniform sampler2D tRock; uniform sampler2D tNoise;
+uniform sampler2D tG1; uniform sampler2D tG2; uniform sampler2D tRock; uniform sampler2D tNoise; uniform sampler2D tBeach; uniform vec3 cBeach; uniform float uBeach; uniform float sBeach;
 uniform vec3 cG1; uniform vec3 cG2; uniform vec3 cRock; uniform vec3 aG1; uniform vec3 aG2; uniform vec3 cFar;
 uniform float sG1; uniform float sG2; uniform float sRock; uniform float uLava; uniform vec2 uRockSlope; uniform vec2 uG2Mix;
 varying vec2 vWuv; varying vec2 vAux; varying vec3 vWN; varying float vH; varying float vDist;
@@ -83,6 +85,13 @@ if ( rw > 0.004 ) { // the rock photo is only looked up where there is rock
   vec3 ry = textureGrad( tRock, wp * k, gx * k, gy * k ).rgb;
   col = mix( col, soft( rx * an.x + ry * an.y + rz * an.z ) * cRock, rw );
 }
+#ifdef BEACH
+{ // sand along the water's edge, a little higher where the ground is flat
+  float bh = uLava + uBeach * ( 0.6 + 0.6 * nz2.g ) * ( 0.4 + 0.6 * smoothstep( 0.25, 0.0, slope ) );
+  float bw = smoothstep( bh, bh - 1.2, vH ) * ( 1.0 - rw * 0.7 );
+  if ( bw > 0.004 ) col = mix( col, soft( texture2D( tBeach, wp / sBeach ).rgb ) * cBeach, bw );
+}
+#endif
 col *= mix( 1.0, 0.9, vAux.x );
 #ifndef LOOK_LITE
 float relief = dot( col, vec3( 0.333 ) ) * mix( 0.55, 1.5, rw ) * ( 1.0 - smoothstep( 60.0, 420.0, vDist ) );
@@ -170,7 +179,7 @@ export function makeLiquidMaterial(planet, T) {
   const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
     tNormal: { value: null }, tTex: { value: null }, tNoise: { value: null },
     uTime: { value: 0 }, uOff: { value: new THREE.Vector2() },
-    cDeep: { value: hex(type === 'water' ? '#1f5a66' : '#ffffff') },
+    cDeep: { value: hex(type === 'water' ? planet.waterCol || '#1f5a66' : '#ffffff') },
     cSky: { value: hex('#ffffff') }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, cSun: { value: hex('#ffffff') },
     uLight: { value: 1 },
   }]);

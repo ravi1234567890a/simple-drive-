@@ -132,6 +132,78 @@ export const PLANETS = [
     grass: { key: 'v_dryg_b', col: '#dba08e', h: [0.35, 1.0], n: 0.7, min: 0.08, bare: 0.36 },
     traffic: LOCALS, trucks: TRUCKS, ships: SHIPS, weather: 'salt', kick: '#f0c4bc', marker: '#7fe6dc', roadGlow: null,
   },
+  {
+    id: 'thalassa', name: 'Thalassa', kind: 'Ocean world',
+    blurb: 'Island hops over turquoise sea on long bridges, with sails out on the water.',
+    skies: { dawn: 'qwantani_dawn', day: 'kloofendal_43d_clear', sunset: 'qwantani_sunset', night: 'rogland_clear_night' }, skyTint: '#ffffff',
+    moons: [{ az: -0.36, el: 0.22, deg: 26, tint: '#d6ecf4' }],
+    mist: [0.0045, 12], terrain: { shape: 'coast', water: 'water', level: 0 }, waterCol: '#167a86',
+    tex: { g1: 'grass_ground', g2: 'gravelly_sand', rock: 'cliff_side', road: 'sandy_gravel', beach: 'coast_sand_01' },
+    tint: { g1: '#7e9550', g2: '#b9a37c', rock: '#a89a86', road: '#c4b49a', beach: '#e6d3ad' },
+    scale: { g1: 8, g2: 10, rock: 30, road: 7, beach: 9 }, rockSlope: [0.32, 0.5], g2Mix: [0.52, 0.7], beachH: 3.2,
+    palette: { __id: 'sea', metal: '#f3f1ea', metalDark: '#9aa6ad', metalRed: '#2f8fa8', dark: '#3d4a52' },
+    props: [
+      { m: V('island_a', 'island_b'), layer: 'mid', density: 260, h: [7, 15], clear: 12, collide: 0.06, bright: 1.7, accept: (m, r) => 0.2 + r * 0.8 },
+      { m: V('jacaranda', 'treesmall'), layer: 'mid', density: 70, h: [5, 11], clear: 13, collide: 0.06, bright: 1.7, groups: 2 },
+      { m: V('grass_b', 'dryg_b'), layer: 'near', density: 3800, verge: 18, h: [0.4, 0.9], clear: 8, bright: 3, accept: (m, r) => 0.3 + r },
+      { m: V('shrub_a', 'shrub_b', 'succulent'), layer: 'near', density: 1200, verge: 3, h: [0.4, 1.2], clear: 8.6, bright: 1.6, accept: (m, r) => r },
+      { m: R('rock_07', 'rock_09', 'namaqualand_boulder_03'), layer: 'mid', density: 60, h: [0.8, 4.5], clear: 12, collide: 0.4, col: '#a3968a', sink: 0.15, groups: 2 },
+      { m: R('pebble_a', 'pebble_b'), layer: 'near', density: 1200, verge: 3, reach: 44, h: [0.1, 0.7], clear: 8, col: '#b2a38f', sink: 0.2, accept: (m, r) => 0.25 + r },
+      { m: R('namaqualand_cliff_01', 'namaqualand_cliff_02', 'mountainside'), layer: 'far', density: 6, h: [16, 44], clear: 30, collide: 0.36, col: '#9c8f80', sink: 0.1, sea: 'rock', deep: 1.5 }, // sea stacks
+      { m: ['kenney_boat-sail-a', 'kenney_boat-sail-b'], layer: 'far', density: 9, h: [7, 11], clear: 40, sea: 'float', deep: 3, lift: -0.4 },
+      { m: ['kenney_boat-fishing-small', 'kenney_boat-speed-a'], layer: 'mid', density: 6, h: [2.5, 4], clear: 30, sea: 'float', deep: 2.5, lift: -0.3 },
+      { m: ['qs_house_single', 'qs_house_cylinder'], layer: 'mid', density: 1.2, h: [3.6, 5], clear: 20, collide: 0.45, tint: '#f6f2ea', flat: true, groups: 3 },
+    ],
+    town: { names: ['Saltmere', 'Gullhaven', 'Tidewatch', 'Coral Steps', 'Bluemouth', 'Low Lantern'], houses: [...HOUSES, 'kenney_hangar-roundglass'], tint: '#fffaf0', plants: V('island_b', 'treesmall') },
+    grass: { key: 'v_grass_b', col: '#7f9a55', h: [0.35, 0.9], n: 0.8, min: 0.3, bare: 0.2 },
+    traffic: LOCALS, trucks: TRUCKS, ships: SHIPS, weather: 'salt', kick: '#d9eef2', marker: '#7fe6ff', roadGlow: null,
+  },
+  {
+    id: 'mirefen', name: 'Mirefen', kind: 'Swamp moon',
+    blurb: 'Misty mangrove marsh, still water and boardwalk bridges, with fireflies after dark.',
+    skies: { dawn: 'belfast_sunset', day: 'table_mountain_1', sunset: 'qwantani_dusk_2', night: 'dikhololo_night' }, skyTint: '#f2f6e4', haze: 0.8,
+    moons: [{ az: -0.48, el: 0.3, deg: 17, tint: '#e4f0c8' }, { az: 0.1, el: 0.46, deg: 6, tint: '#f0d8c0' }],
+    mist: [0.016, 9], terrain: { shape: 'swamp', water: 'water', level: 0 }, waterCol: '#2c4a34',
+    tex: { g1: 'brown_mud_leaves_01', g2: 'forest_leaves_04', rock: 'rock_ground', road: 'wood_chip_path', beach: 'brown_mud' },
+    tint: { g1: '#5e6a3c', g2: '#6f6a40', rock: '#6f7062', road: '#8a7458', beach: '#5d5444' },
+    scale: { g1: 7, g2: 8, rock: 24, road: 6, beach: 7 }, rockSlope: [0.4, 0.6], g2Mix: [0.45, 0.62], beachH: 1.4, forestFar: '#3f5233',
+    palette: { __id: 'swamp', metal: '#d4cfb8', metalDark: '#7d7a66', metalRed: '#9a6a3a', dark: '#3c3c32' },
+    props: [
+      { m: V('island_a', 'island_b', 'treesmall'), layer: 'far', density: 1500, h: [8, 22], clear: 12, collide: 0.05, bright: 1.45, accept: (m) => 0.3 + m * 0.7, sink: 0.02 },
+      { m: V('fir_b', 'firsap_a'), layer: 'mid', density: 160, h: [6, 15], clear: 12, collide: 0.05, bright: 1.3, groups: 3 },
+      { m: R('dead_tree_trunk_02'), layer: 'mid', density: 70, h: [0.8, 1.6], clear: 10, col: '#6e5d48', groups: 2 },
+      { m: V('fern_a', 'fern_b'), layer: 'near', density: 3500, verge: 5, h: [0.5, 1.3], clear: 8.4, bright: 1.7, accept: (m, r) => 0.2 + r },
+      { m: V('grass_b', 'dryg_b'), layer: 'near', density: 4500, verge: 20, h: [0.5, 1.1], clear: 8, bright: 2.6 },
+      { m: V('shrub_b', 'lucida'), layer: 'near', density: 900, verge: 2.5, h: [0.6, 1.4], clear: 8.8, bright: 1.3, accept: (m, r) => r },
+      { m: R('rock_moss_set_01_1', 'rock_moss_set_01_3'), layer: 'mid', density: 50, h: [0.8, 3], clear: 11, collide: 0.4, col: '#6f7458', sink: 0.2 },
+      { m: V('branch'), layer: 'near', density: 700, verge: 0.8, h: [0.3, 0.7], clear: 9, bright: 1.4 },
+    ],
+    town: { names: ['Stillwater', 'Reedhold', 'Lanternmoss', 'Old Pilings', 'Fogmere'], houses: [...HOUSES, 'kenney_hangar-roundglass'], tint: '#e9e4d0', plants: V('treesmall', 'fern_a') },
+    grass: { key: 'v_grass_b', col: '#5f7040', h: [0.45, 1.1], n: 1, min: 0.35, bare: 0.15 },
+    traffic: LOCALS, trucks: TRUCKS, ships: SHIPS, weather: 'spores', kick: '#a9b08a', marker: '#c8ff8a', roadGlow: null,
+  },
+  {
+    id: 'aurelia', name: 'Aurelia Prime', kind: 'City world',
+    blurb: 'A planet-wide city: one tower district after another, with sky lanes overhead.',
+    skies: { dawn: 'qwantani_dawn', day: 'kloofendal_48d_partly_cloudy', sunset: 'belfast_sunset', night: 'qwantani_night' }, skyTint: '#fff4e6', skyTints: { night: '#ffcf9a' }, haze: 0.9,
+    moons: [{ az: -0.4, el: 0.34, deg: 9, tint: '#f2e2d0' }],
+    mist: [0.006, 14], terrain: { shape: 'metro', water: null },
+    tex: { g1: 'concrete_floor_02', g2: 'worn_asphalt', rock: 'concrete_layers', road: 'clean_asphalt' },
+    tint: { g1: '#9b958c', g2: '#6d6a66', rock: '#8c8780', road: '#55575a' },
+    scale: { g1: 12, g2: 14, rock: 20, road: 10 }, rockSlope: [0.3, 0.45], g2Mix: [0.48, 0.62],
+    palette: { __id: 'metro', metal: '#d9d6d0', metalDark: '#7c7f86', metalRed: '#d07a2a', dark: '#2f3238' },
+    props: [
+      { m: ['kenney_supports-high', 'kenney_structure-closed', 'qs_building_l'], layer: 'far', density: 10, h: [26, 70], clear: 30, collide: 0.45, tint: '#cfcac2', flat: true, groups: 3 },
+      { m: ['kenney_hangar-largea', 'kenney_hangar-smalla', 'qs_base_large'], layer: 'mid', density: 5, h: [8, 16], clear: 18, collide: 0.45, tint: '#e2ddd4', flat: true, groups: 2 },
+      { m: ['prop_tanks', 'kenney_machine-generator', 'kenney_machine-barrellarge'], layer: 'mid', density: 14, h: [3, 7], clear: 13, collide: 0.4, tint: '#d8d3ca', groups: 3 },
+      { m: ['kenney_satellitedish-large', 'kenney_machine-wireless', 'prop_mast'], layer: 'mid', density: 6, h: [6, 14], clear: 14, collide: 0.3, tint: '#e6e1d8' },
+      { m: ['prop_crate', 'prop_cratelong', 'kenney_barrels'], layer: 'near', density: 120, verge: 0.5, h: [1, 2.4], clear: 9, collide: 0.4, tint: '#d4cfc6' },
+      { m: V('dryg_a', 'dryg_b'), layer: 'near', density: 1400, verge: 6, h: [0.25, 0.6], clear: 8, bright: 1.8, accept: (m, r) => r * 0.8 },
+    ],
+    town: { names: ['Meridian', 'Crown Spire', 'Low Ninth', 'Halcyon Ward', 'The Galleria', 'Vantage', 'Old Senate Row', 'Skyreach', 'Ninefold'], houses: [...HOUSES], tint: '#fff4e4', plants: V('treesmall', 'lucida'), cities: true, gap: [50, 60], first: 140, tall: 1.75 },
+    grass: { key: 'v_dryg_a', col: '#8a8a70', h: [0.2, 0.5], n: 0.2, min: 0, bare: 0.6 },
+    traffic: LOCALS, trucks: TRUCKS, ships: SHIPS, weather: 'dust', kick: '#cfc8bd', marker: '#ffb45a', roadGlow: '#ff9a3a',
+  },
 ];
 for (const p of PLANETS) p.capital = p.capital || ['ship_imperial', 'ship_zenith', 'ship_omen']; // capital ships high in the sky
 for (const p of PLANETS) Object.assign(p.town, { clutter: CLUTTER, parked: LOCALS, port: ['kenney_hangar-largea', 'ship_zenith', 'ship_imperial', 'ship_omen'], gate: 'kenney_gate-complex' });
@@ -193,6 +265,34 @@ export function makeHeightFn(planet, seed) {
         return h - 3 + bumps(x, z, 1.7 + mk * 2.5);
       },
       mask(x, z) { return smoothstep(-0.25, 0.35, m.fbm(x * 0.0006, z * 0.0006, 2)); },
+    };
+    case 'coast': return { // islands and channels: low green land, sandy shores, and open sea between
+      H(x, z) {
+        const c = m.fbm(x * 0.00055 + 40, z * 0.00055 - 70, 4) + n.noise(x * 0.0021, z * 0.0021) * 0.12;
+        let h = c * 34 + 1.5;
+        if (h > 0) h = h * 0.55 + n.fbm(x * 0.0024, z * 0.0024, 3) * 10 * smoothstep(0, 18, h) + bumps(x, z, 1.2);
+        const cl = smoothstep(0.25, 0.45, m.noise(x * 0.0013 + 7, z * 0.0013)); // stretches of tall cliffs
+        if (cl > 0 && h > 0) h += n.ridged(x * 0.004, z * 0.004, 3) * 26 * cl * smoothstep(0, 6, h);
+        return h;
+      },
+      mask(x, z) { return smoothstep(-0.05, 0.25, m.fbm(x * 0.00055 + 40, z * 0.00055 - 70, 4)); },
+    };
+    case 'swamp': return { // flat marsh, threaded with pools and channels, a few low hummocks
+      H(x, z) {
+        let h = n.fbm(x * 0.0016, z * 0.0016, 4) * 4 + 0.7;
+        const pool = smoothstep(-0.12, 0.22, m.fbm(x * 0.0042 + 9, z * 0.0042, 3) + n.noise(x * 0.013, z * 0.013) * 0.08);
+        h -= pool * 3.6;
+        h += smoothstep(0.35, 0.7, n.noise(x * 0.0009 + 3, z * 0.0009)) * 16;
+        return h + bumps(x, z, 0.5);
+      },
+      mask(x, z) { return smoothstep(-0.2, 0.3, m.fbm(x * 0.002 + 77, z * 0.002, 3)); },
+    };
+    case 'metro': return { // the ground is mostly paved and level, raised in broad terraces
+      H(x, z) {
+        const t = n.fbm(x * 0.0007, z * 0.0007, 3) * 40;
+        return Math.round(t / 6) * 6 * 0.7 + t * 0.3 + bumps(x, z, 0.25);
+      },
+      mask(x, z) { return smoothstep(0, 0.4, m.fbm(x * 0.002, z * 0.002, 2)); },
     };
     case 'salt': default: return {
       H(x, z) {

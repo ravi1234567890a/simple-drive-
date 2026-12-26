@@ -298,7 +298,8 @@ export class World {
         if (nr.i >= 0 && road.wide[nr.i] > 1 && nr.d < CORE + road.wide[nr.i] + 12) continue; // keep towns clear
         const h0 = H(x, z);
         const y = nr.i >= 0 ? road.heightWith(x, z, h0, nr) : h0;
-        if (water !== null && y < water + 0.4) continue;
+        if (t.sea) { if (water === null || y > water - (t.deep || 2.5)) continue; } // boats and sea stacks out on the water
+        else if (water !== null && y < water + 0.4) continue;
         if (t.flat) {
           const sl = Math.hypot(H(x + 4, z) - H(x - 4, z), H(x, z + 4) - H(x, z - 4)) / 8;
           if (sl > 0.18) continue;
@@ -309,7 +310,8 @@ export class World {
         const s = hgt / Math.max(0.01, md.size.y);
         const tilt = t.tilt || 0;
         let yb = y;
-        if (t.col && hgt > 0.8) { // big rocks sit on the lowest ground under them, and never hang off cliffs
+        if (t.sea === 'float') yb = water + (t.lift || 0);
+        else if (t.col && hgt > 0.8 && !t.sea) { // big rocks sit on the lowest ground under them, and never hang off cliffs
           const rr = 0.38 * Math.max(md.size.x, md.size.z) * s; let hi = y;
           for (let q = 0; q < 4; q++) { const qx = x + (q < 2 ? (q ? rr : -rr) : 0), qz = z + (q > 1 ? (q > 2 ? rr : -rr) : 0), qh = list.length ? road.heightWith(qx, qz, H(qx, qz), road.nearestIn(qx, qz, list)) : H(qx, qz); if (qh < yb) yb = qh; if (qh > hi) hi = qh; }
           if (hi - yb > hgt * 0.6 || (water !== null && yb < water + 0.3)) continue;

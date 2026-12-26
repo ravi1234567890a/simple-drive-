@@ -30,9 +30,12 @@ const WORLDS = {
   verdaan: { birds_a: [0.6, 0], birds_b: [0.45, 0.05], crickets_a: [0, 0.45], crickets_b: [0, 0.35], wind_low: [0.22, 0.2] },
   kryos: { wind_high: [0.4, 0.34], wind_low: [0.55, 0.6] },
   ashfall: { rumble: [0.9, 0.9], embers: [0.3, 0.38], wind_low: [0.35, 0.35] },
+  thalassa: { water: [0.55, 0.5], wind_low: [0.35, 0.3], birds_b: [0.3, 0], crickets_a: [0, 0.3] },
+  mirefen: { water: [0.25, 0.25], birds_a: [0.45, 0], crickets_a: [0, 0.6], crickets_b: [0.1, 0.5], wind_low: [0.12, 0.12] },
+  aurelia: { town: [0.35, 0.3], wind_low: [0.3, 0.3], rumble: [0.18, 0.15] },
   saltreach: { wind_low: [0.45, 0.35], wind_high: [0.12, 0.1], birds_b: [0.28, 0], crickets_b: [0, 0.35] },
 };
-const CALLS = { verdaan: [7, 26, 1], saltreach: [25, 70, 0.5], tashari: [40, 110, 0.35] }; // bird calls: every a..b seconds, loudness
+const CALLS = { verdaan: [7, 26, 1], mirefen: [9, 30, 0.8], thalassa: [30, 80, 0.4], saltreach: [25, 70, 0.5], tashari: [40, 110, 0.35] }; // bird calls: every a..b seconds, loudness
 const rand = (a, b) => a + Math.random() * (b - a);
 
 let soundPack = null;

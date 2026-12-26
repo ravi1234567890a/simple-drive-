@@ -41,6 +41,7 @@ export class Road {
     if (t.water === 'ice') this.floor = t.level + 0.35;
     if (t.water === 'lava') this.floor = t.level + 6;
     this.liquid = t.water ? t.level : null;
+    const tw = planet.town || {}; this.gap = tw.gap || [430, 320]; this.allCities = !!tw.cities; this.cityLen = tw.cityLen || CITY_LEN; if (tw.first) this.nextTown = tw.first;
     this.onExtend = null;
     this._near = { d: 1e9, y: 0, i: 0, t: 0, side: 0 };
   }
@@ -64,9 +65,9 @@ export class Road {
     const H = this.hf.H;
     for (let i = start; i < nTo; i++) {
       if (i === this.nextTown) {
-        const city = this.towns.length % 2 === 0, len = city ? CITY_LEN : TOWN_LEN; // cities and small towns take turns
+        const city = this.allCities || this.towns.length % 2 === 0, len = city ? this.cityLen : TOWN_LEN; // cities and small towns take turns
         this.towns.push({ id: this.towns.length, i0: i, i1: i + len, city, port: this.trng() < 0.6, seed: Math.floor(this.trng() * 1e9) });
-        this.nextTown = i + len + 430 + Math.floor(this.trng() * 320);
+        this.nextTown = i + len + this.gap[0] + Math.floor(this.trng() * this.gap[1]);
       }
       const tw = this.towns.length ? this.towns[this.towns.length - 1] : null;
       let wd = 0;

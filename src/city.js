@@ -213,7 +213,7 @@ export function* buildCity(w, t, out, instances) {
     // ---- the skyline: rows of buildings, taller towards the middle and further back ----
     const env = (i) => Math.pow(Math.max(0, Math.sin(Math.PI * (i - t.i0) / (t.i1 - t.i0))), 0.9), rows = [[26, 14, 20, 12, 34, 1], [58, 22, 32, 34, 110, 1], [100, 26, 40, 60, 215, 1], [152, 28, 44, 40, 150, 0.6], [212, 26, 40, 24, 90, 0.4]];
     for (const side of [-1, 1]) for (let r = 0; r < rows.length; r++) {
-      const [off, w0, w1, h0, h1, dens] = rows[r]; let i = t.i0 + (r ? 26 : 13), run = 0;
+      const tall = w.planet.town.tall || 1, [off, w0, w1, h0, h1, dens] = rows[r].map((v, q) => (q === 3 || q === 4) && r ? v * tall : v); let i = t.i0 + (r ? 26 : 13), run = 0;
       while (i < t.i1 - (r ? 28 : 14)) {
         const W = R(w0, w1), D = r ? R(w0, w1) : R(15, 19), e = env(i);
         const step = (W + (r ? R(5, 12) : R(1.5, 5))) / DS;
