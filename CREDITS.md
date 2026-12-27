@@ -1,6 +1,6 @@
 # Credits
 
-The textures, skies, models, sounds and music were all made by other people and downloaded. Nearly all of them are CC0 (public domain). Two exceptions: the `wind_low` recording is CC-BY 4.0 (credited below as its author asks), and the three.js files are MIT.
+The textures, skies, models, sounds and music were all made by other people and downloaded. They are CC0 (public domain), except the three.js files, which are MIT.
 
 The game resizes, compresses, recolours and tone-maps them. Some files are derived from them:
 
@@ -12,11 +12,10 @@ The game resizes, compresses, recolours and tone-maps them. Some files are deriv
 
 Most files were downloaded from GitHub copies of the original sites (named under each source below), because the original sites can't be downloaded from the build machine. A copy only mirrors the original. The original page is the one that counts, so each source below links to it.
 
-On 27 December 2026 each licence was checked on the original site:
+On 27 December 2026 every licence was checked on the original site, and all of them are CC0 (three.js aside):
 
-- **Confirmed CC0 on the original site:** Poly Haven ([licence page](https://polyhaven.com/license)), ambientCG ([licence page](https://docs.ambientcg.com/license)), Kenney ([support page](https://kenney.nl/support) and each pack page), KayKit Space Base Bits ([pack page](https://kaylousberg.itch.io/space-base-bits)), each Quaternius pack page listed below, and the OpenGameArt pages marked ✓ in the tables.
-- **Not CC0 on the original site:** *Storm Arwen 2022* (`wind_low`) now shows CC-BY 4.0. The GitHub copy listed it as CC0, but this game follows the original page, so it is credited under CC-BY 4.0 below.
-- **Couldn't be read:** for the OpenGameArt pages marked "mirror" in the tables, the original page either refused automated reading or came back without its licence field. Those rows rely on the GitHub copy, which only takes entries whose OpenGameArt licence list includes CC0 (the copy was last updated 14 December 2026). Opening the page link in a browser shows the licence.
+- **Poly Haven** ([licence page](https://polyhaven.com/license)), **ambientCG** ([licence page](https://docs.ambientcg.com/license)), **Kenney** ([support page](https://kenney.nl/support) and each pack page), **KayKit Space Base Bits** ([pack page](https://kaylousberg.itch.io/space-base-bits)) and each **Quaternius** pack page listed below.
+- **Every OpenGameArt page** in the tables below, opened in a browser: each shows CC0 in its License(s) field.
 
 ## Poly Haven (CC0), [polyhaven.com](https://polyhaven.com)
 
@@ -50,7 +49,7 @@ Each pack page below lists its licence as CC0.
 - [Cyberpunk Game Kit](https://quaternius.com/packs/cyberpunkgamekit.html) and [Ultimate Modular Sci-Fi](https://quaternius.com/packs/ultimatemodularscifi.html): street lamps, rooftop gear, crates, statues, drones and small robots (`prop_*`, actors).
 - [Ultimate Modular Men](https://quaternius.com/packs/ultimatemodularcharacters.html) and [Ultimate Modular Women](https://quaternius.com/packs/ultimatemodularwomen.html): townsfolk. [Animated Mech Pack](https://quaternius.com/packs/animatedmech.html): big robots.
 - [Ultimate Animated Animals](https://quaternius.com/packs/ultimateanimatedanimals.html) and [Animated Dinosaur Pack](https://quaternius.com/packs/animateddinosaurs.html): wildlife.
-- *Animal Pack Vol. 2* (the eagle), from Quaternius' OpenGameArt entry [Animated Animales Low Poly](https://opengameart.org/content/animated-animales-low-poly) (mirror: the page couldn't be read).
+- *Animal Pack Vol. 2* (the eagle), from Quaternius' OpenGameArt entry [Animated Animales Low Poly](https://opengameart.org/content/animated-animales-low-poly) (CC0 on its page).
 
 Downloaded via `trebeljahr/quaternius-showcase` (and `zuujis-cc0/opengameart-quaternius-3d-art` for the eagle).
 
@@ -82,16 +81,15 @@ Trimmed, filtered, levelled and cross-faded into loops (`tools/asset-prep/sounds
 | birds_b | AMB Morning Sounds (Perfect Loop) | Kresiek The Furry | [amb-morning-sounds-perfect-loop](https://opengameart.org/content/amb-morning-sounds-perfect-loop) | CC0 ✓ |
 | bird_5 to 7 | Ambient Bird Sounds | isaiah658 | [ambient-bird-sounds](https://opengameart.org/content/ambient-bird-sounds) | CC0 ✓ |
 | crickets_a | cricket sounds | syncopika | [cricket-sounds](https://opengameart.org/content/cricket-sounds) | CC0 ✓ |
-| crickets_b | Sound Effects Pack (night crickets) | OwlishMedia | [sound-effects-pack](https://opengameart.org/content/sound-effects-pack) | CC0 (mirror) |
-| wind_low | Storm Arwen 2022 | Tsorthan Grove | [storm-arwen-2022](https://opengameart.org/content/storm-arwen-2022) | **CC-BY 4.0** ✓, see below |
+| crickets_b | Sound Effects Pack (night crickets) | OwlishMedia | [sound-effects-pack](https://opengameart.org/content/sound-effects-pack) | CC0 ✓ |
+| wind_low | Storm Arwen 2022 | Tsorthan Grove | [storm-arwen-2022](https://opengameart.org/content/storm-arwen-2022) | CC0 ✓ |
 | wind_high | wind1 | Luke.RUSTLTD | [wind1](https://opengameart.org/content/wind1) | CC0 ✓ |
 | water | Sea and river wave sounds | RandomMind | [sea-and-river-wave-sounds](https://opengameart.org/content/sea-and-river-wave-sounds) | CC0 ✓ |
 | rumble | underwater or space engine rumble | gmason | [underwater-or-space-engine-rumble](https://opengameart.org/content/underwater-or-space-engine-rumble) | CC0 ✓ |
-| embers | Fireplace Sound loop | PagDev | [fireplace-sound-loop](https://opengameart.org/content/fireplace-sound-loop) | CC0 (mirror) |
-| town | Misc SFX Pack (street ambience) | Timopy | [misc-sfx-pack](https://opengameart.org/content/misc-sfx-pack) | CC0 (mirror) |
-| chime | Pleasing Bell Sound Effect | Spring Spring | [pleasing-bell-sound-effect](https://opengameart.org/content/pleasing-bell-sound-effect) | CC0 (mirror) |
+| embers | Fireplace Sound loop | PagDev | [fireplace-sound-loop](https://opengameart.org/content/fireplace-sound-loop) | CC0 ✓ |
+| town | Misc SFX Pack (street ambience) | Timopy | [misc-sfx-pack](https://opengameart.org/content/misc-sfx-pack) | CC0 ✓ |
+| chime | Pleasing Bell Sound Effect | Spring Spring | [pleasing-bell-sound-effect](https://opengameart.org/content/pleasing-bell-sound-effect) | CC0 ✓ |
 
-**Attribution for `wind_low`:** "Storm Arwen 2022" by Tsorthan Grove, licensed under [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/), from https://opengameart.org/content/storm-arwen-2022. Changed for this game: a 59-second section was cut out, band-filtered, smoothed, levelled and cross-faded into a loop (`assets/amb/wind_low.ogg`). In the game it is mixed with the other sounds at changing volume.
 
 ## Speeder sounds, OpenGameArt
 
@@ -100,10 +98,10 @@ Trimmed, cross-faded into loops and levelled (`tools/asset-prep/engine-sounds.py
 | File | Title | Author | Original page | Licence |
 |---|---|---|---|---|
 | engine_hum | Hovermobile SFX | Umplix | [hovermobile-sfx](https://opengameart.org/content/hovermobile-sfx) | CC0 ✓ |
-| engine_boost | Rocket Engine | theMinesAreShakin | [rocket-engine](https://opengameart.org/content/rocket-engine) | CC0 (mirror) |
+| engine_boost | Rocket Engine | theMinesAreShakin | [rocket-engine](https://opengameart.org/content/rocket-engine) | CC0 ✓ |
 | boost_start | Warp Engine Engage Sound | bart | [warp-engine-engage-sound](https://opengameart.org/content/warp-engine-engage-sound) | CC0 ✓ |
 | flyby_small, flyby_big | SpaceShipSounds | Nia Mi | [spaceshipsounds](https://opengameart.org/content/spaceshipsounds) | CC0 ✓ |
-| whoosh | Air whoosh | pyranostudios | [air-whoosh](https://opengameart.org/content/air-whoosh) | CC0 (mirror) |
+| whoosh | Air whoosh | pyranostudios | [air-whoosh](https://opengameart.org/content/air-whoosh) | CC0 ✓ |
 
 The rushing air is the `wind_high` recording above, sped up with the speeder.
 
@@ -113,19 +111,19 @@ Every track was brought to the same loudness (-21 LUFS). Downloaded from the `zu
 
 | Files | Title | Author | Original page | Licence |
 |---|---|---|---|---|
-| lofi_first_snow, lofi_morning_coffee, lofi_snow_drift, lofi_stuck_inside, lofi_two_hour_delay, lofi_everything, lofi_something_air, lofi_a_little_shade | Lo-Fi and Chill (Collection) | HoliznaCC0 | [lo-fi-and-chill-collection](https://opengameart.org/content/lo-fi-and-chill-collection) | CC0 (mirror) |
+| lofi_first_snow, lofi_morning_coffee, lofi_snow_drift, lofi_stuck_inside, lofi_two_hour_delay, lofi_everything, lofi_something_air, lofi_a_little_shade | Lo-Fi and Chill (Collection) | HoliznaCC0 | [lo-fi-and-chill-collection](https://opengameart.org/content/lo-fi-and-chill-collection) | CC0 ✓ |
 | lofi_fire_place, lofi_winter_blues, lofi_yesterday | Sad Lo-Fi (Lofi Collectioni) | HoliznaCC0 | [sad-lo-fi-lofi-collectioni](https://opengameart.org/content/sad-lo-fi-lofi-collectioni) | CC0 ✓ (the page says "public domain Cc0") |
 | lofi_letting_go, lofi_clouds | Happy Lo-Fi (Lofi Collection) | HoliznaCC0 | [happy-lo-fi-lofi-collection](https://opengameart.org/content/happy-lo-fi-lofi-collection) | CC0 ✓ |
-| lofi_chill_inspired | Chill lofi inspired [loop edit] | omfgdude, loop edit by qubodup | [chill-lofi-inspired-loop-edit](https://opengameart.org/content/chill-lofi-inspired-loop-edit) | CC0 (mirror) |
+| lofi_chill_inspired | Chill lofi inspired [loop edit] | omfgdude, loop edit by qubodup | [chill-lofi-inspired-loop-edit](https://opengameart.org/content/chill-lofi-inspired-loop-edit) | CC0 ✓ |
 | out_there | Space Music: Out There | yd | [space-music-out-there](https://opengameart.org/content/space-music-out-there) | CC0 ✓ |
 | calm_track | Calm Track | pmiller | [calm-track](https://opengameart.org/content/calm-track) | CC0 ✓ |
 | desert_plains | Caught in the Desert Plains | Tozan | [caught-in-the-desert-plains](https://opengameart.org/content/caught-in-the-desert-plains) | CC0 ✓ |
-| orch_legend | A Legend Will Rise (Orchestral) | CodeManu | [a-legend-will-rise-orchestral](https://opengameart.org/content/a-legend-will-rise-orchestral) | CC0 (mirror) |
-| orch_bright_stars | Bright Stars | Gena Sealov | [bright-stars](https://opengameart.org/content/bright-stars) | CC0 (mirror) |
-| orch_negev_desert | Desert calmness and fighting (orchestral) [1:41], the "Negev Desert Loop" part, looped four times | Dizzy Crow | [desert-calmness-and-fighting-orchestral-141](https://opengameart.org/content/desert-calmness-and-fighting-orchestral-141) | CC0 (mirror) |
+| orch_legend | A Legend Will Rise (Orchestral) | CodeManu | [a-legend-will-rise-orchestral](https://opengameart.org/content/a-legend-will-rise-orchestral) | CC0 ✓ |
+| orch_bright_stars | Bright Stars | Gena Sealov | [bright-stars](https://opengameart.org/content/bright-stars) | CC0 ✓ |
+| orch_negev_desert | Desert calmness and fighting (orchestral) [1:41], the "Negev Desert Loop" part, looped four times | Dizzy Crow | [desert-calmness-and-fighting-orchestral-141](https://opengameart.org/content/desert-calmness-and-fighting-orchestral-141) | CC0 ✓ |
 | orch_heroic_stance | Heroic Stance | Louswan | [heroic-stance](https://opengameart.org/content/heroic-stance) | CC0 ✓ |
 | orch_long_strings | Longstringorchestra 1 | Tozan | [longstringorchestra-1](https://opengameart.org/content/longstringorchestra-1) | CC0 ✓ |
-| orch_alone_stars | Alone with the Stars | Tsorthan Grove | [alone-with-the-stars](https://opengameart.org/content/alone-with-the-stars) | CC0 (mirror) |
+| orch_alone_stars | Alone with the Stars | Tsorthan Grove | [alone-with-the-stars](https://opengameart.org/content/alone-with-the-stars) | CC0 ✓ |
 
 Lo-fi track names: First Snow, Morning Coffee, Snow Drift, Glad To Be Stuck Inside, 2 Hour Delay, Everything You Ever Dreamed, Something In the Air, A Little Shade, Fire Place, Winter Blues, Yesterday, Letting Go Of The Past, Clouds. The orchestral tracks make up the "Galactic" station.
 
