@@ -89,7 +89,8 @@ export class Life {
         if (H.shy && d < 30 + player.speed * 0.35 && a.run <= 0) { a.run = this.R(2.5, 4.5); a.bolt = Math.atan2(dx, dz) + this.R(-0.4, 0.4); }
         a.left -= dt; if (a.left <= 0) { a.st = a.st === 'walk' ? rest : 'walk'; a.left = a.st === 'walk' ? this.R(4, 12) : this.R(4, 14); }
         let clip = a.st === 'walk' ? 'walk' : rest, v = 0;
-        if (a.run > 0) { a.run -= dt; clip = 'run'; } if (clip !== rest) v = info.speed[clip] * a.h * (clip === 'run' ? 0.9 : 1);
+        if (a.run > 0) { a.run -= dt; clip = info.clips.run ? 'run' : 'walk'; } if (!info.clips[clip]) clip = Object.keys(info.clips)[0]; // some animals have no run (or walk) clip
+        if (clip !== rest) v = (info.speed[clip] || 0) * a.h * (clip === 'run' ? 0.9 : 1);
         if (v) {
           const goal = clip === 'run' ? a.bolt : H.dir; a.yaw += wrap(goal - a.yaw) * Math.min(1, dt * (clip === 'run' ? 3 : 0.35)); const nx = a.x + Math.sin(a.yaw) * v * dt, nz = a.z + Math.cos(a.yaw) * v * dt;
           if (((this.frame + j) & 3) === 0) { const lx = a.x + Math.sin(a.yaw) * (3 + a.h), lz = a.z + Math.cos(a.yaw) * (3 + a.h), bad = H.ok(lx, lz) === null || this.world.road.nearest(lx, lz).d < 13 + a.h * 0.6; if (bad) { a.yaw += 2.2; a.bolt = a.yaw; if (j === 0) H.dir = a.yaw; } this._foot(a, nx, nz, info); }

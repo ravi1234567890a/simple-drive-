@@ -1,5 +1,6 @@
 // Worlds of Speeder Roads. Colours are target colours: photo textures are scaled to match them.
 import { CITY_PROPS } from './city.js';
+import { landmarkModelKeys } from './landmarks.js';
 import { Simplex2, smoothstep } from './noise.js';
 
 const S = (...n) => n.map((x) => 'ship_' + x);
@@ -205,6 +206,8 @@ export const PLANETS = [
     traffic: LOCALS, trucks: TRUCKS, ships: SHIPS, weather: 'dust', kick: '#cfc8bd', marker: '#ffb45a', roadGlow: '#ff9a3a',
   },
 ];
+const LANDMARKS = { tashari: ['wreck', 'rocket', 'crater'], verdaan: ['statue', 'wreck'], kryos: ['crystals', 'rocket', 'wreck'], ashfall: ['crater', 'crystals', 'wreck'], saltreach: ['crystals', 'wreck', 'crater'], thalassa: ['rocket', 'statue'], mirefen: ['wreck', 'statue'], aurelia: ['statue', 'rocket'] };
+for (const p of PLANETS) p.landmarks = p.landmarks || LANDMARKS[p.id] || [];
 for (const p of PLANETS) p.capital = p.capital || ['ship_imperial', 'ship_zenith', 'ship_omen']; // capital ships high in the sky
 for (const p of PLANETS) Object.assign(p.town, { clutter: CLUTTER, parked: LOCALS, port: ['kenney_hangar-largea', 'ship_zenith', 'ship_imperial', 'ship_omen'], gate: 'kenney_gate-complex' });
 
@@ -213,6 +216,7 @@ export function planetById(id) { return PLANETS.find((p) => p.id === id) || PLAN
 export function planetModelKeys(p) {
   const s = new Set(['kenney_gate-simple']);
   for (const pr of p.props) for (const m of pr.m) { s.add(m); }
+  for (const k of landmarkModelKeys(p)) s.add(k);
   for (const k of [...p.town.houses, ...p.town.clutter, ...p.town.parked, ...p.town.port, p.town.gate, p.grass.key, ...CITY_PROPS, ...p.town.plants, ...p.traffic, ...p.trucks, ...p.ships]) s.add(k);
   return [...s];
 }

@@ -65,7 +65,7 @@ function toFloatAttr(attr, itemSize) {
 }
 
 const _c = new THREE.Color();
-const LAMPS = { Light: '#ffdca6', Texture_Signs: '#57cfe0', Screen: '#7fe3ff' }; // parts of the street furniture that shine
+const LAMPS = { Light: '#ffdca6', Texture_Signs: '#57cfe0', Screen: '#7fe3ff', crystal: '#9ee9ff' }; // parts of the street furniture that shine
 // Bake every mesh of a glTF into at most a few merged geometries:
 // flat-coloured materials become vertex colours (one shared material), textured ones keep their atlas.
 function bake(gltf, palette) {

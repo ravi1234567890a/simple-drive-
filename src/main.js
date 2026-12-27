@@ -129,6 +129,7 @@ async function buildWorld(planet, keepIdx, keepSpeed) {
   env.setShadows(q.shadows, q.shadowSize, q.shadowMap);
   world = new World(scene, T, models, planet, seedNum() + PLANETS.indexOf(planet) * 7,
     { view: q.view, lod0: q.lod0, lod1: q.lod1, lod2: q.lod2, props: q.props, detail: q.detail, density: q.density, segs: q.segs, shadows: q.shadows, curviness: CURVES[S.curve] });
+  world.landmarks.onPass = (name) => { if (state === 'ride') { toast(`Landmark: <b>${name}</b>`, 3200); hud.log.landmarks = (hud.log.landmarks || 0) + 1; } };
   world.onTown = (name, port) => { if (state === 'ride') toast(`Entering <b>${name}</b>${port ? ' · spaceport' : ''}`, 3000); };
   traffic = new Traffic(scene, models, world.bank, planet, sprites.spark1, { density: q.cars * S.traffic, ships: Math.round(q.ships * Math.max(0.4, S.traffic)) });
   traffic.onFlyby = (big) => audio.flyby(big); traffic.world = world; traffic.calm = study || S.calm;

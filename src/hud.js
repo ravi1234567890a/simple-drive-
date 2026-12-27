@@ -69,6 +69,6 @@ export class Hud {
     const L = this.log, h = Math.floor(L.time / 3600), m = Math.floor((L.time % 3600) / 60), mi = this.mph;
     const dist = (km) => mi ? (km / 1.60934).toFixed(1) + ' mi' : km.toFixed(1) + ' km';
     const rows = PLANETS.map((p) => `<div class="jr${L.planets[p.id] ? '' : ' none'}"><span>${p.name}</span><i style="--w:${Math.min(1, (L.planets[p.id] || 0) / Math.max(1, ...Object.values(L.planets))).toFixed(3)}"></i><em>${L.planets[p.id] ? dist(L.planets[p.id]) : 'not yet'}</em></div>`).join('');
-    return `<div class="jstats"><div><b>${dist(L.km)}</b><span>ridden</span></div><div><b>${h ? h + 'h ' : ''}${m}m</b><span>in the saddle</span></div><div><b>${L.towns}</b><span>towns passed</span></div><div><b>${Math.round(mi ? L.top / 1.60934 : L.top)}</b><span>top ${mi ? 'mph' : 'km/h'}</span></div><div><b>${L.seen.length}/${PLANETS.length}</b><span>planets visited</span></div></div>${rows}`;
+    return `<div class="jstats"><div><b>${dist(L.km)}</b><span>ridden</span></div><div><b>${h ? h + 'h ' : ''}${m}m</b><span>in the saddle</span></div><div><b>${L.towns}</b><span>towns passed</span></div><div><b>${Math.round(mi ? L.top / 1.60934 : L.top)}</b><span>top ${mi ? 'mph' : 'km/h'}</span></div><div><b>${L.seen.length}/${PLANETS.length}</b><span>planets visited</span></div><div><b>${L.landmarks || 0}</b><span>landmarks</span></div></div>${rows}`;
   }
 }

@@ -8,6 +8,7 @@ import { MaterialBank } from './assets.js';
 import { patch } from './look.js';
 import { mulberry32, hash2, smoothstep, Simplex2 } from './noise.js';
 import { buildCity, AirLanes, CityKit } from './city.js';
+import { Landmarks } from './landmarks.js';
 
 const CS = 256;
 const BLOCK = 64;
@@ -21,6 +22,7 @@ export class World {
     this.hf = makeHeightFn(planet, seed); this.hf.n = this.hf.n || new Simplex2(seed); this.kit = new CityKit(T); this.townBudget = 200;
     this.road = new Road(this.hf, planet, seed, opts.curviness);
     this.road.onExtend = (a, b, c, d) => this._dirtyRect(a, b, c, d);
+    this.landmarks = new Landmarks(this);
     this.group = new THREE.Group();
     scene.add(this.group);
     this.bank = new MaterialBank(T);
@@ -49,6 +51,7 @@ export class World {
 
   dispose() {
     this.scene.remove(this.group);
+    this.landmarks.live.forEach((g) => g.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }));
     this.group.traverse((o) => {
       if (o.isInstancedMesh) o.dispose();
       else if (o.isMesh && o.geometry && !o.userData.shared) o.geometry.dispose();
@@ -108,6 +111,7 @@ export class World {
     }
     this._updateBlocks(riderIdx);
     this._updateTowns(riderIdx);
+    this.landmarks.update(riderIdx, this.opts.view);
     if (this.liquid) {
       const sx = Math.round(camX / 64) * 64, sz = Math.round(camZ / 64) * 64;
       this.liquid.position.x = sx; this.liquid.position.z = sz;
@@ -575,6 +579,7 @@ export class World {
       if (ch.layers.mid) test(ch.layers.mid.colliders);
     }
     for (const t of this.towns.values()) test(t.colliders);
+    test(this.landmarks.colliders);
     return best;
   }
 }
