@@ -15,6 +15,10 @@ The game resizes, compresses, recolours and tone-maps them. Some files are deriv
 - **Rocks, cliffs and dead wood:** `assets/models/ph_*`, simplified from the scans.
 - **Plants and trees:** fir_tree_01, fir_sapling_medium, island_tree_01/02, jacaranda_tree, tree_small_02, quiver_tree_01/02, searsia_lucida, fern_02, shrub_03, grass_medium_01/02, cheiridopsis_succulent, dry_branches_medium_01.
 
+- **Night skies:** rogland_clear_night and dikhololo_night (full HDRIs; only the sky half is kept, `tools/asset-prep/skies2.py`).
+- **More ground:** coast_sand_01, grass_ground, gravelly_sand, sandy_gravel, brown_mud_leaves_01, forest_leaves_04, wood_chip_path, brown_mud, rock_ground, concrete_floor_02, worn_asphalt, concrete_layers, clean_asphalt, low_tide_rocks (`tools/asset-prep/tex2.py`).
+- **Bridge decks** use the concrete photo above.
+
 Downloaded from the `zuujis-cc0/polyhaven-*` mirrors on GitHub.
 
 ## ambientCG (CC0), ambientcg.com
@@ -35,7 +39,8 @@ Downloaded via `trebeljahr/quaternius-showcase`.
 ## Kenney (CC0), kenney.nl
 
 - *City Kit Commercial*: parasols and awnings. *Board Game Icons*: the symbols on neon signs. Smoke Particle Assets: the smoke puff.
-- *Space Kit*: hangars, gate, dishes and machinery (`kenney_*`). Downloaded via `Hidencod/tge-assets`.
+- *Space Kit*: hangars, gates (including the ring gates over the lane), dishes and machinery, the six open speeder bikes (`kenney_craft-*`), crystals, craters, the meteor, rocket parts and scaffold towers (`kenney_*`). Downloaded via `Hidencod/tge-assets`.
+- *Watercraft Kit*: the sailing and fishing boats on Thalassa (`kenney_boat-*`).
 
 ## Nature and ambience recordings, OpenGameArt (CC0)
 
@@ -85,7 +90,7 @@ All sounds and music were downloaded from the `zuujis-cc0/opengameart-*` mirrors
 ## three.js (MIT)
 
 - The library is bundled into `game.js`.
-- From its examples: `water_normal`, the small particle sprites, the noise image, and `moon.jpg` (`moon_1024.jpg`, a NASA-based moon map).
+- From its examples: `water_normal`, the small particle sprites, the noise image, `moon.jpg` (`moon_1024.jpg`, a NASA-based moon map) and the sun flare photos (`fx/flare_glow.png`, `fx/flare_ring.png`, from `lensflare0.png` and `lensflare3.png`).
 
 ## Speeder sounds, OpenGameArt (CC0)
 

@@ -1,6 +1,6 @@
 # Speeder Roads
 
-A cozy, endless hover-speeder ride across five planets. It runs in the browser and is built with Chromebooks in mind. There are no goals or timers: just the lane, the music and the horizon.
+A cozy, endless hover-speeder ride across eight planets. It runs in the browser and is built with Chromebooks in mind. There are no goals or timers: just the lane, the music and the horizon.
 
 It's an original game with a space-western mood, and the pacing takes after [Slow Roads](https://slowroads.io). The planets, towns and speeders are its own, and it contains no Star Wars or Lucasfilm assets.
 
@@ -40,7 +40,8 @@ If it feels slow, set Graphics to **Low** in the menu. **Auto** adjusts by itsel
 | Study mode / change the rain | B / O | | |
 | Hyperspace to the next planet | J | | |
 | Back onto the lane / switch cruise lane | R / L | | |
-| Photo / hide HUD / fullscreen | P / H / F | | |
+| Photo mode / hide HUD / fullscreen | P (Enter saves) / H / F | | |
+| Power slide | brake + steer at speed | LT + stick | ▼ + ◀▶ |
 | Menu (sky, traffic, weather, music) | Esc | Start | II |
 
 ## Planets
@@ -50,7 +51,32 @@ If it feels slow, set Graphics to **Low** in the menu. **Auto** adjusts by itsel
 - **Kryos:** snowfields, frozen lakes and dark firs.
 - **Ashfall:** basalt plains with slow rivers of lava.
 - **Coralline:** rose-coloured flats and wind-carved stone.
+- **Thalassa:** islands and turquoise sea, long sea bridges, sea stacks and sailing boats.
+- **Mirefen:** a misty swamp moon with pools under boardwalk bridges and fireflies after dark.
+- **Aurelia Prime:** a planet-wide city, one tower district after another.
 - **Galaxy Tour:** jumps to a new planet every 15 km.
+
+Nights are real starry skies with the Milky Way. Looking toward the sun gives a soft lens flare (switch it off in the pause menu).
+
+## The lane
+
+- **Guide studs** line both edges; after dusk a slow wave of light runs ahead along them.
+- **Ring gates** stand over the lane every kilometre or so on straight stretches.
+- **Bridges** on pillars carry the lane over gullies, lakes and the sea.
+
+## Speeders
+
+Pick one in the garage: five skiffs and six open speeder bikes, each with its own speed, boost and grip. Boost runs on a charge (the amber ring on the speedometer) that refills while you cruise. Brake while turning hard at speed to slide the tail out.
+
+## Landmarks
+
+Every few kilometres something big stands beside the lane: a crashed starship half sunk in the ground, a field of glowing crystals, a meteor crater, an old rocket on its launch pad or a giant statue.
+
+## Photo mode and journey log
+
+- **Photo mode** (P, or Photo mode in the pause menu) holds the ride still. Drag to orbit, scroll to zoom, pick a filter, and press Save photo or Enter.
+- **Journey** (menu or pause) shows how far you've ridden, time in the saddle, towns passed, landmarks, top speed and distance on each planet. It's kept in this browser only.
+- The pause menu also has field of view, km/h or mph, and the sun flare switch.
 
 ## Cities and wildlife
 
