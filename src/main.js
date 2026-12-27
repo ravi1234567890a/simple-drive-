@@ -2,6 +2,7 @@
 // All textures, skies, models and music are CC0 assets downloaded from the web (see CREDITS.md).
 import * as THREE from 'three';
 import { PLANETS, planetById, planetModelKeys } from './biomes.js';
+import { TouchPad } from './touch.js';
 import { A, assetUrl, loadManifest, texture, fxTexture, cityTextures, preload } from './assets.js';
 import { World } from './world.js';
 import { Env, PRESETS, PRESET_LABEL } from './env.js';
@@ -41,7 +42,7 @@ const cleanSeed = (v) => String(v == null ? '' : v).replace(/[^A-Za-z0-9]/g, '')
 const weakDevice = (navigator.deviceMemory || 8) <= 4 && (navigator.hardwareConcurrency || 8) <= 4;
 const S = Object.assign({ planet: 'tashari', vehicle: 'ship_executioner', paint: 'ember', curve: 'flowing', quality: 'auto', seed: String(Math.floor(Math.random() * 99999)),
   sky: 'day', cycle: true, weather: 0.25, cruise: 0.6, traffic: 1, tour: false, station: 'galactic', noiseType: 'brown', gaps: true, rain: 'auto', plan: '25/5', studySpeed: 0.25, studyCam: 4,
-  calm: matchMedia('(prefers-reduced-motion: reduce)').matches, dim: 0, saver: false, units: 'kmh', fovAdd: 0, flare: true }, store.load());
+  calm: matchMedia('(prefers-reduced-motion: reduce)').matches, dim: 0, saver: false, units: 'kmh', fovAdd: 0, flare: true, touchSteer: 1, laneHelp: true, swap: false }, store.load());
 S.seed = cleanSeed(S.seed); // also tidies a seed saved by an older version
 S.mix = Object.assign({}, MIX_DEFAULT, S.mix); if (!STATIONS[S.station]) S.station = 'lofi';
 delete S._autoQ;
@@ -246,6 +247,7 @@ $('dice').onclick = () => { S.seed = String(Math.floor(Math.random() * 99999)); 
 $('go').onclick = () => startRide();
 $('goStudy').onclick = () => { startRide(); if (!study) toggleStudy(); };
 
+let hinted = false;
 function startRide() {
   audio.start(); document.body.classList.remove('menuing');
   $('menu').classList.add('hidden'); $('pause').classList.add('hidden');
@@ -253,8 +255,9 @@ function startRide() {
   if (state === 'menu') { rig.mode = study ? S.studyCam : 0; rig.first = true; autopilot.on = study; }
   if (state === 'menu' && !study) hud.arrive(currentPlanet);
   state = 'ride'; applyCalm();
-  if (!study) $('hint').classList.add('show');
-  setTimeout(() => $('hint').classList.remove('show'), 9000);
+  const touch = document.body.classList.contains('touch'), wait = touch && !hinted ? 6500 : 0; // on a phone, after the planet's title
+  if (!study && !(touch && hinted)) setTimeout(() => { if (state === 'ride' && !study) $('hint').classList.add('show'); }, wait);
+  hinted = true; setTimeout(() => $('hint').classList.remove('show'), 9000 + wait);
 }
 audio.onTrack = (t) => { if (state === 'ride' && audio.mix.music > 0) toast(`♪ ${t.title} — ${t.by}`, 3500); if (ui) ui._now(); };
 audio.onFlash = () => { env.flash = 1; };
@@ -329,6 +332,8 @@ function setSky(p, slow) { S.sky = p; store.save(S); cycleT = 0; env.setPreset(p
 function buildPause() {
   seg('unitBtns', [['kmh', 'km/h'], ['mph', 'mph']], S.units, (v) => { S.units = v; });
   seg('flareBtns', [['on', 'On'], ['off', 'Off']], S.flare === false ? 'off' : 'on', (v) => { S.flare = v === 'on'; });
+  seg('swapBtns', [['l', 'Throttle left'], ['r', 'Throttle right']], S.swap ? 'r' : 'l', (v) => { S.swap = v === 'r'; pad.layout(); });
+  seg('helpBtns', [['on', 'On'], ['off', 'Off']], S.laneHelp === false ? 'off' : 'on', (v) => { S.laneHelp = v === 'on'; });
   seg('skyBtns', PRESETS.map((p) => [p, PRESET_LABEL[p]]), S.sky, (v) => setSky(v));
   seg('stationBtns', Object.entries(STATIONS).map(([k, v]) => [k, v.name]), S.station, (v) => { S.station = v; store.save(S); audio.setStation(v); if (ui) ui._sounds && ui._sounds(); buildPause(); });
 }
@@ -339,6 +344,7 @@ function bindRange(id, key, fn) {
 bindRange('wx', 'weather', (v) => { env.weather = v * 0.5; if (weather) weather.intensity = v; });
 bindRange('traf', 'traffic', (v) => { if (traffic) { const q = qualityPreset(); traffic.density = q.cars * v; traffic.shipCount = Math.round(q.ships * Math.max(0.4, v)); } if (fleet) fleet.on = v > 0; });
 bindRange('cruise', 'cruise', (v) => { autopilot.speed = v; });
+bindRange('tsens', 'touchSteer');
 bindRange('fovr', 'fovAdd', (v) => { rig.fovAdd = v; });
 rig.fovAdd = S.fovAdd || 0;
 $('resume').onclick = () => startRide();
@@ -352,7 +358,7 @@ $('photoBtn').onclick = () => photoMode(true);
 $('nextTrack').onclick = () => audio.nextTrack();
 
 function pause() {
-  if (state === 'ride') { state = 'pause'; $('pause').classList.remove('hidden'); buildPause(); }
+  if (state === 'ride') { pad.release(); $('toast').classList.remove('show'); $('cruise').value = S.cruise; state = 'pause'; $('pause').classList.remove('hidden'); buildPause(); }
   else if (state === 'pause') startRide();
 }
 const FILTERS = { none: ['None', 'none'], warm: ['Warm', 'sepia(0.25) saturate(1.25) contrast(1.05)'], cool: ['Cool', 'hue-rotate(-12deg) saturate(1.1) brightness(1.03)'], film: ['Film', 'contrast(1.15) saturate(0.85) sepia(0.12)'], mono: ['Mono', 'grayscale(1) contrast(1.12)'] };
@@ -406,11 +412,16 @@ input.on('night', () => setSky(S.sky === 'night' ? 'day' : 'night'));
 input.on('respawn', () => { if (state === 'ride') { vehicle.place(world.road, vehicle.roadIdx); toast('Back on the lane'); } });
 input.on('lane', () => { autopilot.lane = -autopilot.lane; toast(autopilot.lane > 0 ? 'Cruise: right lane' : 'Cruise: left lane'); });
 input.on('jump', () => { if (state === 'ride') jumpTo(PLANETS[(PLANETS.indexOf(currentPlanet) + 1) % PLANETS.length]); });
-addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' && state === 'ride') $('touch').classList.remove('hidden'); });
-input.bindTouch($('touch'));
+const pad = new TouchPad(S, input, () => store.save(S));
 $('tPause').onclick = () => pause();
-$('tCam').onclick = () => { rig.next(); toast(CAM_NAMES[rig.mode] + ' camera'); };
-$('tAuto').onclick = () => { autopilot.on = !autopilot.on; toast(autopilot.on ? 'Cruise on' : 'Cruise off'); };
+$('tCam').onclick = () => input.handlers.camera();
+$('tAuto').onclick = () => { if (state !== 'ride') return; autopilot.on = !autopilot.on; toast(autopilot.on ? 'Cruise on \u2014 the bar sets its speed' : 'Cruise off'); };
+const quick = (id, name) => { $(id).onclick = () => { if (state === 'pause') startRide(); input.handlers[name](); }; };
+quick('qLane', 'respawn'); quick('tBack', 'respawn'); quick('qJump', 'jump'); quick('qStudy', 'study');
+$('qRain').onclick = () => input.handlers.rain();
+$('qFull').onclick = () => input.handlers.fullscreen();
+$('qFull').classList.toggle('hidden', !document.fullscreenEnabled);
+input.on('pinch', (k) => { if (state === 'photo') ph.dist = Math.max(4, Math.min(60, ph.dist * k)); });
 
 // ---------- main loop ----------
 let fpsAcc = 0, fpsN = 0, fpsT = 0, slowFor = 0;
@@ -429,10 +440,12 @@ function frame(now) {
 let idleDrive = 0;
 function step(dt, draw) {
   simTime += dt;
-  input.poll();
+  pad.update(vehicle, autopilot, state === 'ride' && !study); input.poll();
   if (input.dragDX || input.dragDY) { if (state === 'photo') { ph.yaw -= input.dragDX * 0.006; ph.pitch = Math.max(-0.2, Math.min(1.3, ph.pitch + input.dragDY * 0.004)); } else rig.drag(input.dragDX, input.dragDY); input.dragDX = input.dragDY = 0; }
   const live = state === 'ride' || state === 'menu' || state === 'jump';
   if (state === 'ride' && autopilot.on && (Math.abs(input.steer) > 0.3 || input.brake > 0)) { autopilot.on = false; toast('Cruise off'); }
+  if (state === 'ride' && !autopilot.on) pad.assist(vehicle, world.road);
+  pad.draw(autopilot, vehicle, world.road);
   if (study && state === 'ride') { idleDrive = input.anyDrive ? 0 : idleDrive + dt; if (!autopilot.on && idleDrive > 4) autopilot.on = true; } // you can steer; it takes over again when you let go
   if (state === 'menu') { autopilot.on = true; autopilot.speed = 0.35; } else autopilot.speed = study ? S.studySpeed : S.cruise;
   if (state !== 'pause') updateWeather(dt);

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <link rel="icon" href="data:,">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Speeder Roads — endless hover-speeder rides</title>
 <meta name="description" content="Endless, relaxing hover-speeder rides across procedurally generated planets. Runs in the browser, made for Chromebooks.">
 <style>
@@ -112,12 +112,6 @@ body.study #arrive, body.photo #hud { display: none; }
 #pause .btns button.primary { background: var(--amber); color: #1a0e02; font-weight: 700; border: 0; }
 #pause .keys { font-size: 11.5px; opacity: .65; line-height: 1.7; }
 
-#touch { position: fixed; inset: 0; z-index: 12; pointer-events: none; }
-#touch button { pointer-events: auto; position: absolute; width: 74px; height: 74px; border-radius: 50%; border: 1px solid rgba(255,255,255,.25); background: rgba(10,14,24,.45); font-size: 22px; touch-action: none; backdrop-filter: blur(4px); }
-#touch [data-t=left] { left: 22px; bottom: 30px; } #touch [data-t=right] { left: 112px; bottom: 30px; }
-#touch [data-t=gas] { right: 22px; bottom: 200px; } #touch [data-t=brake] { right: 112px; bottom: 120px; } #touch [data-t=boost] { right: 22px; bottom: 290px; width: 60px; height: 60px; font-size: 16px; }
-#touch .small { width: 48px !important; height: 48px !important; font-size: 15px !important; top: 14px; }
-#tPause { right: 18px; } #tCam { right: 74px; } #tAuto { right: 130px; }
 @media (max-height: 820px) { .card em { display: none; } .card .thumb { height: 78px; } #menu header p { font-size: 13px; } }
 @media (max-height: 560px) { .card .thumb { height: 44px; } }
 #dock { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 22; display: flex; gap: 4px; padding: 5px; border-radius: 14px; background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(10px); transition: opacity .8s; }
@@ -145,6 +139,47 @@ body.study #hud, body.study #vignette { display: none; }
 .starts { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; } .go.alt { background: var(--glass); color: #fff; border: 1px solid rgba(255,255,255,.35); box-shadow: none; backdrop-filter: blur(8px); } .starts small { opacity: .8; font-size: 13px; text-shadow: 0 1px 6px #000; max-width: 380px; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 @media (max-width: 640px) { #dock { max-width: 96vw; overflow-x: auto; } #dock button { padding: 9px 10px; } #clock { bottom: 82px; } #note { bottom: 160px; } }
+/* ---- touch: throttle bar + steering slider ---- */
+:root { --sl: max(16px, env(safe-area-inset-left)); --sr: max(16px, env(safe-area-inset-right)); --sb: max(18px, env(safe-area-inset-bottom)); --st: max(12px, env(safe-area-inset-top)); }
+body { touch-action: manipulation; overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+#touch, .tonly { display: none !important; }
+body.touch #touch { display: block !important; } body.touch .tonly { display: grid !important; } body.touch .btns.tonly { display: flex !important; }
+body.menuing #touch, body.photo #touch, body.study #touch { display: none !important; }
+#touch { position: fixed; inset: 0; z-index: 12; pointer-events: none; }
+#tThr, #tStr { position: absolute; bottom: 0; height: 58%; pointer-events: auto; touch-action: none; }
+#tThr { left: 0; width: 38%; } #tStr { right: 0; width: 62%; }
+#tBar { position: absolute; left: calc(var(--sl) + 6px); bottom: var(--sb); width: 62px; height: min(210px, 50vh); border-radius: 31px; overflow: hidden; background: rgba(10,14,24,.38); border: 1px solid rgba(255,255,255,.28); }
+#tBar::before { content: ""; position: absolute; inset: auto 0 0; height: calc(var(--f, .24) * 100%); background: rgba(255,255,255,.26); }
+#tBar::after { content: ""; position: absolute; left: 7px; right: 7px; bottom: calc(var(--f, .24) * (100% - 24px)); height: 24px; border-radius: 12px; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.4); }
+#tBar span { position: absolute; left: 0; right: 0; text-align: center; font-size: 11px; opacity: .8; text-shadow: 0 1px 3px #000; } #tBar .hi { top: 8px; color: var(--amber); } #tBar .lo { bottom: 10px; }
+#tBar.bst { border-color: var(--amber); } #tBar.bst::before { background: rgba(255,179,71,.5); } #tBar.bst::after { background: var(--amber); }
+#tBar.brk { border-color: #ff7a5c; } #tBar.brk::after { background: #ff7a5c; }
+#tRail { position: absolute; right: calc(var(--sr) + 6px); bottom: calc(var(--sb) + 14px); width: min(230px, 54vw); height: 62px; border-radius: 31px; background: rgba(10,14,24,.38); border: 1px solid rgba(255,255,255,.28); }
+#tRail::before { content: ""; position: absolute; left: 50%; top: 20px; bottom: 20px; width: 2px; margin-left: -1px; background: rgba(255,255,255,.35); }
+#tRail i { position: absolute; left: calc(50% + var(--x, 0) * (50% - 32px)); top: 4px; width: 52px; height: 52px; margin-left: -26px; border-radius: 50%; background: rgba(255,255,255,.9); box-shadow: 0 1px 8px rgba(0,0,0,.4); }
+#tStr:not(.held) #tRail i { transition: left .16s ease-out; }
+#tBar, #tRail { opacity: .62; transition: opacity .5s; } .held #tBar, .held #tRail { opacity: 1; transition-duration: .1s; }
+body.swap #tThr { left: auto; right: 0; } body.swap #tStr { right: auto; left: 0; } body.swap #tBar { left: auto; right: calc(var(--sr) + 6px); } body.swap #tRail { right: auto; left: calc(var(--sl) + 6px); }
+#tTop { position: absolute; top: var(--st); right: var(--sr); display: flex; gap: 6px; pointer-events: auto; }
+#tTop button { min-width: 58px; height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid rgba(255,255,255,.24); background: rgba(10,14,24,.42); font-size: 13px; touch-action: manipulation; } #tTop button.on { color: var(--amber); border-color: var(--amber); } #tBack { position: absolute; left: 50%; bottom: calc(var(--sb) + 220px); transform: translateX(-50%); height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: var(--amber); color: #1a0e02; font-weight: 600; font-size: 14px; pointer-events: auto; } @media (max-height: 500px) { #tBack { bottom: calc(var(--sb) + 58px); } } #tTop button:active { background: rgba(255,255,255,.22); }
+body.touch #fps, body.touch #hint > div:first-child, body:not(.touch) #hint > div:last-child, body.touch #pause .keys, body.touch #menu footer { display: none; }
+body.touch:not(.study) #dock { display: none; } body.touch.idle #dock { pointer-events: none; }
+body.touch #planetName { top: calc(var(--st) + 14px); left: var(--sl); letter-spacing: .3em; }
+body.touch #speedo { right: auto; left: 50%; bottom: calc(var(--sb) - 8px); width: auto; height: auto; transform: translateX(-50%); display: flex; align-items: baseline; gap: 10px; white-space: nowrap; } body.touch #speedo svg { display: none; } body.touch #speedo .num, body.touch #dist { position: static; } body.touch #speedo .num { display: flex; align-items: baseline; gap: 5px; } body.touch #speedo b { font-size: 30px; font-weight: 300; } body.touch #status { right: auto; left: 50%; margin-left: -70px; bottom: calc(var(--sb) + 32px); }
+#tBar em { position: absolute; left: 14px; right: 14px; top: 25px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--amber) calc(var(--e, 1) * 100%), rgba(255,255,255,.2) 0); }
+body.touch #pause { place-content: safe center; } body.touch #pause h3 { order: -3; } body.touch #pause .btns { order: -2; margin: 0; } body.touch #pause .btns.tonly { order: -1; }
+body.touch #dPop { display: none; } body.touch #dStudy { order: -1; } body.touch #go { flex-grow: 2; }
+body.touch #hint { left: 50%; bottom: auto; top: 30%; transform: translateX(-50%); width: min(330px, 88vw); font-size: 14px; line-height: 1.55; text-align: center; }
+body.touch #toast { width: max-content; max-width: 86vw; text-align: center; font-size: 13px; padding: 9px 18px; }
+body.touch :is(.seg, #pause .btns, .pop .btns, .seed, #photoBar) button, body.touch .small, body.touch .add { min-height: 44px; } body.touch .seg { flex-wrap: wrap; } body.touch .seg button { padding: 8px 14px; } body.touch .sw { width: 40px; height: 40px; } body.touch .seed input { font-size: 16px; }
+body.touch input[type=range] { height: 40px; } body.touch .seed button { min-width: 44px; }
+body.touch #menu { padding: calc(var(--st) + 8px) var(--sr) 0 var(--sl); } body.touch .garage { display: flex; overflow-x: auto; max-width: calc(100vw - var(--sl) - var(--sr) - 34px); padding-bottom: 6px; } body.touch .garage button { flex: 0 0 116px; min-height: 76px; }
+body.touch .starts { position: sticky; bottom: 0; margin: auto calc(var(--sr) * -1) 0 calc(var(--sl) * -1); padding: 12px var(--sr) var(--sb) var(--sl); flex-wrap: nowrap; background: linear-gradient(0deg, rgba(8,8,18,.92) 65%, transparent); z-index: 1; } body.touch .starts small { display: none; } body.touch .go { flex: 1 1 auto; padding: 14px 8px; font-size: 16px; letter-spacing: .14em; }
+#pause { overflow-y: auto; padding: 14px 0; } body.touch #pause .panel { padding: 18px 16px; margin-bottom: env(safe-area-inset-bottom); background: rgba(10,14,24,.82); }
+body.touch #photoBar { width: max-content; max-width: 94vw; flex-wrap: wrap; justify-content: center; bottom: var(--sb); } body.touch #photoBar small { display: none; }
+body.touch .pop { max-height: calc(100dvh - 110px); }
+@media (max-width: 640px) { body.touch #planetName { top: calc(var(--st) + 54px); left: 0; right: 0; text-align: center; } body.touch #compass { top: calc(var(--st) + 72px); width: 280px; } body.touch #compass .tape { left: 140px; } body.touch #nextTown { top: calc(var(--st) + 104px); } body.touch #speedo { bottom: calc(var(--sb) + 84px); left: auto; right: calc(var(--sr) + 16px); transform: none; } body.touch.swap #speedo { right: auto; left: calc(var(--sl) + 16px); } body.touch #status { bottom: calc(var(--sb) + 122px); left: auto; right: var(--sr); } body.touch.swap #status { right: auto; left: calc(var(--sl) + 70px); } body.touch #toast { top: 24%; } #arrive b { letter-spacing: .12em; } body.touch .pop .line { grid-template-columns: 1fr; gap: 4px; } }
+@media (max-width: 900px) and (max-height: 500px) { body.touch #compass { width: 240px; left: 42%; } body.touch #compass .tape { left: 120px; } body.touch #nextTown { left: 42%; } body.touch #pause .panel { width: min(760px, 94vw); grid-template-columns: 1fr 1fr; gap: 6px 22px; } body.touch #pause h3, body.touch #pause .btns { grid-column: 1 / -1; } body.touch #menu header h1 { font-size: 26px; } body.touch #menu header p { display: none; } body.touch .card .thumb { height: 60px; } body.touch #hint { top: 20%; } }
 @media (prefers-reduced-motion: reduce) { .card { transition: none; } }
 </style>
 </head>
@@ -182,13 +217,16 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
   <div id="compass"></div><div id="nextTown"></div>
   <div id="speedo"></div>
   <div id="hint">
+    <div>
     <kbd>W</kbd> go &nbsp; <kbd>S</kbd> brake &nbsp; <kbd>A</kbd><kbd>D</kbd> steer &nbsp; <kbd>Shift</kbd> boost &nbsp; <kbd>Space</kbd> hop<br>
     <kbd>T</kbd> cruise control &nbsp; <kbd>C</kbd> camera &nbsp; drag mouse to look around<br>
     <kbd>Q</kbd><kbd>E</kbd> dawn / day / sunset / night &nbsp; <kbd>M</kbd> next song &nbsp; <kbd>J</kbd> hyperspace &nbsp; <kbd>B</kbd> study mode &nbsp; <kbd>O</kbd> rain &nbsp; <kbd>P</kbd> photo mode &nbsp; brake + steer to slide
+    </div>
+    <div>Slide the <b>bar</b> to set your speed. It stays where you leave it.<br>Bottom brakes, top boosts.<br>Slide the <b>rail</b> to steer. Drag the view to look around.</div>
   </div>
 </div>
 <div id="toast"></div><div id="arrive"></div>
-<div id="photoBar" class="hidden"><button id="phSave" class="primary">Save photo</button><span id="phFilter" class="seg"></span><button id="phExit">Done</button><small>Drag to orbit · scroll to zoom · Q/E sky</small></div>
+<div id="photoBar" class="hidden"><button id="phSave" class="primary">Save photo</button><span id="phFilter" class="seg"></span><button id="phExit">Done</button><small>Drag to orbit · scroll or pinch to zoom · Q/E sky</small></div>
 <div id="dimmer"></div><div id="fade"></div>
 <div id="popped" class="hidden">Your ride is in the little window.<br>Close it to bring it back here.</div>
 <div id="clock" class="hidden"><b id="clockT">25:00</b><span id="clockL">Focus</span></div><div id="note" role="status"></div>
@@ -206,6 +244,10 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
     <label>Field of view <input id="fovr" type="range" min="-10" max="20" step="1"></label>
     <label>Units <span id="unitBtns" class="seg"></span></label>
     <label>Sun flare <span id="flareBtns" class="seg"></span></label>
+    <label class="tonly">Steering <input id="tsens" type="range" min="0.5" max="1.5" step="0.05"></label>
+    <label class="tonly">Lane help <span id="helpBtns" class="seg"></span></label>
+    <label class="tonly">Layout <span id="swapBtns" class="seg"></span></label>
+    <div class="btns tonly"><button id="qLane">Back on the lane</button><button id="qJump">Next planet</button><button id="qRain">Rain</button><button id="qStudy">Study mode</button><button id="qFull">Full screen</button></div>
     <div class="btns">
       <button id="resume" class="primary">Resume</button>
       <button id="camBtn">Camera</button>
@@ -220,10 +262,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
 
 <div id="journeyWrap" class="hidden" style="position:fixed;inset:0;z-index:28;display:grid;place-content:center;background:rgba(2,4,12,.45)"><div id="journey" class="pop" style="position:static;transform:none;left:auto;bottom:auto"><h3>Journey log</h3><div id="journeyBody"></div><div class="btns"><button id="journeyClose" class="primary">Close</button></div></div></div>
 
-<div id="touch" class="hidden">
-  <button data-t="left">&#9664;</button><button data-t="right">&#9654;</button>
-  <button data-t="gas">&#9650;</button><button data-t="brake">&#9660;</button><button data-t="boost">&#9889;</button>
-  <button id="tPause" class="small">II</button><button id="tCam" class="small">&#9673;</button><button id="tAuto" class="small">A</button>
+<div id="touch">
+  <div id="tThr" role="group" aria-label="Throttle"><div id="tBar"><span class="hi">Boost</span><em></em><span class="lo">Brake</span></div></div>
+  <div id="tStr" role="group" aria-label="Steering"><div id="tRail"><i></i></div></div>
+  <div id="tTop"><button id="tAuto" aria-pressed="false">Cruise</button><button id="tCam">View</button><button id="tPause">Menu</button></div>
+  <button id="tBack" class="hidden">Back on the lane</button>
 </div>
 
 <script>if (location.protocol === 'file:') document.write('<script src="assets-pack.js"><\/script>');</script>

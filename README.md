@@ -31,20 +31,27 @@ If it feels slow, set Graphics to **Low** in the menu. **Auto** adjusts by itsel
 
 | Action | Keyboard | Gamepad | Touch |
 |---|---|---|---|
-| Accelerate / brake | W / S or ↑ / ↓ | RT / LT | ▲ / ▼ |
-| Steer | A / D or ← / → | Left stick | ◀ / ▶ |
-| Boost / hop | Shift / Space | A / B | ⚡ |
-| Cruise control | T | X | A |
-| Change camera | C | Y | ◉ |
-| Look around | drag the mouse | right stick | |
+| Accelerate / brake | W / S or ↑ / ↓ | RT / LT | throttle bar |
+| Steer | A / D or ← / → | Left stick | steering slider |
+| Boost / hop | Shift / Space | A / B | push the bar past the top |
+| Cruise control | T | X | Cruise |
+| Change camera | C | Y | View |
+| Look around | drag the mouse | right stick | drag the view |
 | Sky: dawn / day / sunset / night | Q / E (N = night) | | |
 | Next song | M | | |
-| Study mode / change the rain | B / O | | |
-| Hyperspace to the next planet | J | | |
-| Back onto the lane / switch cruise lane | R / L | | |
-| Photo mode / hide HUD / fullscreen | P (Enter saves) / H / F | | |
-| Power slide | brake + steer at speed | LT + stick | ▼ + ◀▶ |
-| Menu (sky, traffic, weather, music) | Esc | Start | II |
+| Study mode / change the rain | B / O | | Menu |
+| Hyperspace to the next planet | J | | Menu |
+| Back onto the lane / switch cruise lane | R / L | | Menu |
+| Photo mode / hide HUD / fullscreen | P (Enter saves) / H / F | | Menu |
+| Power slide | brake + steer at speed | LT + stick | brake + steer |
+| Menu (sky, traffic, weather, music) | Esc | Start | Menu |
+
+### Touch
+
+- **Throttle bar** (left): slide to a speed and let go; it holds that speed. The bottom brakes, past the top boosts.
+- **Steering slider** (right): slide to steer, let go to straighten. You can also drag anywhere in the lower half of the screen, not just on the controls.
+- **Cruise** drives for you, and the bar then sets the cruise speed. Steer or brake to take over.
+- **Lane help** gently follows the lane while your steering thumb rests. Turn it off, change steering strength or swap sides in the Menu.
 
 ## Planets
 

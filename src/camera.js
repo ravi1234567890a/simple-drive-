@@ -48,8 +48,9 @@ export class CameraRig {
       const low = this.mode === 1;
       const yaw = this.yawS + this.orbYaw;
       const fx = Math.sin(yaw), fz = -Math.cos(yaw);
-      const dist = (low ? 7.6 : 10.8) + sf * 1.6;
-      const hgt = (low ? 1.7 : 3.5) + this.orbPitch * dist;
+      const tall = clamp(1 / cam.aspect - 0.8, 0, 1.2); // stand further back on an upright phone
+      const dist = (low ? 7.6 : 10.8) * (1 + tall * 0.5) + sf * 1.6;
+      const hgt = (low ? 1.7 : 3.5) * (1 + tall * 0.35) + this.orbPitch * dist;
       _v.set(v.pos.x - fx * dist, v.pos.y + hgt, v.pos.z - fz * dist);
       if (calm) _v.y = this.ySm + hgt;
       const k = this.first || calm ? 1 : 1 - Math.exp(-dt * (low ? 12 : 9));

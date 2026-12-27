@@ -4,7 +4,7 @@ export class Input {
     this.keys = new Set();
     this.throttle = 0; this.brake = 0; this.steer = 0; this.boost = false; this.hop = false;
     this.dragging = false; this.dragDX = 0; this.dragDY = 0;
-    this.touch = { left: 0, right: 0, gas: 0, brake: 0, boost: 0 };
+    this.touch = { gas: 0, brake: 0, steer: 0, boost: false }; // filled in by touch.js
     this.handlers = {};
     this.anyDrive = false;
     addEventListener('keydown', (e) => {
@@ -16,10 +16,18 @@ export class Input {
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
-    let lx = 0, ly = 0;
-    canvas.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') { this.dragging = true; lx = e.clientX; ly = e.clientY; } });
-    addEventListener('pointermove', (e) => { if (this.dragging) { this.dragDX += e.clientX - lx; this.dragDY += e.clientY - ly; lx = e.clientX; ly = e.clientY; } });
-    addEventListener('pointerup', () => { this.dragging = false; });
+    // drag the view with the mouse or a finger; two fingers pinch (zoom in photo mode)
+    const pts = new Map(), gap = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    canvas.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); this.dragging = true; });
+    addEventListener('pointermove', (e) => {
+      const p = pts.get(e.pointerId); if (!p) return;
+      const two = pts.size === 2, g = two ? gap() : 0;
+      if (!two) { this.dragDX += e.clientX - p.x; this.dragDY += e.clientY - p.y; }
+      p.x = e.clientX; p.y = e.clientY;
+      if (two && g > 0 && this.handlers.pinch) this.handlers.pinch(g / Math.max(1, gap()));
+    });
+    const up = (e) => { pts.delete(e.pointerId); this.dragging = pts.size > 0; };
+    addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('blur', () => { pts.clear(); this.dragging = false; });
     this.gpPrev = {};
   }
   on(name, fn) { this.handlers[name] = fn; }
@@ -28,14 +36,6 @@ export class Input {
     if (k === 'Space') this.hop = true;
     if (map[k] && this.handlers[map[k]]) this.handlers[map[k]]();
   }
-  bindTouch(el) {
-    const set = (name, v) => (e) => { e.preventDefault(); this.touch[name] = v; };
-    for (const b of el.querySelectorAll('[data-t]')) {
-      const n = b.dataset.t;
-      b.addEventListener('pointerdown', set(n, 1)); b.addEventListener('pointerup', set(n, 0));
-      b.addEventListener('pointercancel', set(n, 0)); b.addEventListener('pointerleave', set(n, 0));
-    }
-  }
   poll() {
     const K = this.keys;
     let thr = (K.has('KeyW') || K.has('ArrowUp')) ? 1 : 0;
@@ -43,7 +43,7 @@ export class Input {
     let st = ((K.has('KeyD') || K.has('ArrowRight')) ? 1 : 0) - ((K.has('KeyA') || K.has('ArrowLeft')) ? 1 : 0);
     let boost = K.has('ShiftLeft') || K.has('ShiftRight');
     const T = this.touch;
-    thr = Math.max(thr, T.gas); brk = Math.max(brk, T.brake); st += T.right - T.left; boost = boost || !!T.boost;
+    thr = Math.max(thr, T.gas); brk = Math.max(brk, T.brake); st += T.steer; boost = boost || !!T.boost;
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     for (const gp of pads) {
       if (!gp) continue;

@@ -201,7 +201,7 @@ export class Vehicle {
       if (vF > vmax) a -= (vF - vmax) * 0.8;
     }
     if (brake > 0) a -= (vF > 0.5 ? s.brake : 8) * brake;
-    a -= 0.9 + 0.00035 * vF * Math.abs(vF);
+    a -= Math.sign(vF) * 0.9 + 0.00035 * vF * Math.abs(vF); // drag always works against the motion
     if (throttle === 0 && brake === 0 && Math.abs(vF) < 0.6) vF *= 0.9;
     vF += a * dt;
     if (vF < -12) vF = -12;
