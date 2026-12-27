@@ -36,10 +36,13 @@ const store = {
   load() { try { return JSON.parse(localStorage.getItem('speederroads3') || '{}'); } catch (e) { return {}; } },
   save(s) { try { localStorage.setItem('speederroads3', JSON.stringify(s)); } catch (e) { /* storage may be blocked */ } },
 };
+// a seed is letters and digits only (it comes from links and the seed box)
+const cleanSeed = (v) => String(v == null ? '' : v).replace(/[^A-Za-z0-9]/g, '').slice(0, 24) || '1';
 const weakDevice = (navigator.deviceMemory || 8) <= 4 && (navigator.hardwareConcurrency || 8) <= 4;
 const S = Object.assign({ planet: 'tashari', vehicle: 'ship_executioner', paint: 'ember', curve: 'flowing', quality: 'auto', seed: String(Math.floor(Math.random() * 99999)),
   sky: 'day', cycle: true, weather: 0.25, cruise: 0.6, traffic: 1, tour: false, station: 'galactic', noiseType: 'brown', gaps: true, rain: 'auto', plan: '25/5', studySpeed: 0.25, studyCam: 4,
   calm: matchMedia('(prefers-reduced-motion: reduce)').matches, dim: 0, saver: false, units: 'kmh', fovAdd: 0, flare: true }, store.load());
+S.seed = cleanSeed(S.seed); // also tidies a seed saved by an older version
 S.mix = Object.assign({}, MIX_DEFAULT, S.mix); if (!STATIONS[S.station]) S.station = 'lofi';
 delete S._autoQ;
 S._autoQ = weakDevice ? 'low' : 'medium';
@@ -47,7 +50,7 @@ if (!VEHICLES[S.vehicle]) S.vehicle = 'ship_executioner';
 for (const part of location.hash.slice(1).split('&')) {
   const [k, v] = part.split('=');
   if (k === 'planet' && v) S.planet = v;
-  if (k === 'seed' && v) S.seed = decodeURIComponent(v);
+  if (k === 'seed' && v) { try { S.seed = cleanSeed(decodeURIComponent(v)); } catch (e) { S.seed = cleanSeed(v); } }
   if (k === 'lane' && CURVES[v]) S.curve = v;
 }
 if (S.planet !== 'tour' && !PLANETS.find((p) => p.id === S.planet)) S.planet = 'tashari';
@@ -100,9 +103,13 @@ let currentPlanet = null, arrivalOdo = 0, hudHidden = false, simTime = 0, cycleT
 const seedNum = () => hashStr(String(S.seed)) % 1000000;
 let study = false, rainNow = 0, rainGoal = 0, rainRate = 1 / 15, rainLeft = 150, wetNow = 0;
 const snowy = () => !!currentPlanet && currentPlanet.weather === 'snow';
-function toast(msg, ms = 2400) {
+// Toasts are plain text (never HTML), so nothing from a shared link can end up as markup.
+// strong: an optional bold part after msg, then after: plain text again.
+function toast(msg, ms = 2400, strong = '', after = '') {
   if (study) return; // nothing pops up while studying
-  const t = $('toast'); t.innerHTML = msg; t.classList.add('show');
+  const t = $('toast'); t.textContent = String(msg);
+  if (strong) { const b = document.createElement('b'); b.textContent = String(strong); t.append(b, String(after)); }
+  t.classList.add('show');
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), ms);
 }
 function setMsg(m) { $('msg').textContent = m; }
@@ -129,8 +136,8 @@ async function buildWorld(planet, keepIdx, keepSpeed) {
   env.setShadows(q.shadows, q.shadowSize, q.shadowMap);
   world = new World(scene, T, models, planet, seedNum() + PLANETS.indexOf(planet) * 7,
     { view: q.view, lod0: q.lod0, lod1: q.lod1, lod2: q.lod2, props: q.props, detail: q.detail, density: q.density, segs: q.segs, shadows: q.shadows, curviness: CURVES[S.curve] });
-  world.landmarks.onPass = (name) => { if (state === 'ride') { toast(`Landmark: <b>${name}</b>`, 3200); hud.log.landmarks = (hud.log.landmarks || 0) + 1; } };
-  world.onTown = (name, port) => { if (state === 'ride') toast(`Entering <b>${name}</b>${port ? ' · spaceport' : ''}`, 3000); };
+  world.landmarks.onPass = (name) => { if (state === 'ride') { toast('Landmark: ', 3200, name); hud.log.landmarks = (hud.log.landmarks || 0) + 1; } };
+  world.onTown = (name, port) => { if (state === 'ride') toast('Entering ', 3000, name, port ? ' · spaceport' : ''); };
   traffic = new Traffic(scene, models, world.bank, planet, sprites.spark1, { density: q.cars * S.traffic, ships: Math.round(q.ships * Math.max(0.4, S.traffic)) });
   traffic.onFlyby = (big) => audio.flyby(big); traffic.world = world; traffic.calm = study || S.calm;
   fleet = new Fleet(scene, models, planet, { view: q.view, on: S.traffic > 0 }); fleet.onArrive = () => audio.capital();
@@ -234,7 +241,7 @@ async function rebuildSame(keepPlace) {
   $('loading').classList.add('hidden');
   state = prev;
 }
-$('seed').addEventListener('change', () => { S.seed = $('seed').value.trim() || '1'; store.save(S); rebuildSame(); });
+$('seed').addEventListener('change', () => { S.seed = cleanSeed($('seed').value.trim()); $('seed').value = S.seed; store.save(S); rebuildSame(); });
 $('dice').onclick = () => { S.seed = String(Math.floor(Math.random() * 99999)); $('seed').value = S.seed; store.save(S); rebuildSame(); };
 $('go').onclick = () => startRide();
 $('goStudy').onclick = () => { startRide(); if (!study) toggleStudy(); };

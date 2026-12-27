@@ -2,6 +2,8 @@
 
 A cozy, endless hover-speeder ride across eight planets. It runs in the browser and is built with Chromebooks in mind. There are no goals or timers: just the lane, the music and the horizon.
 
+The code was written by Claude (Anthropic's AI); ravi1234567890a directed the project and publishes it.
+
 It's an original game with a space-western mood, and the pacing takes after [Slow Roads](https://slowroads.io). The planets, towns and speeders are its own, and it contains no Star Wars or Lucasfilm assets.
 
 ## Study mode
@@ -105,3 +107,7 @@ npm run build   # bundles src/ into game.js, and packs assets into assets-pack.j
 `tools/asset-prep/` holds the scripts that prepared the downloaded assets. They're kept for reference: their folder paths need editing before they'll run elsewhere. You don't need them to build the game.
 
 Sources and licences for every asset are in [CREDITS.md](CREDITS.md).
+
+## Licence
+
+The game's own code (everything in `src/`, `tools/`, `index.html` and the built `game.js`) is under the [MIT licence](LICENSE). The textures, skies, models, sounds and music are other people's work under their own licences (almost all CC0, three.js under MIT), listed in [CREDITS.md](CREDITS.md); the MIT licence doesn't cover them.
