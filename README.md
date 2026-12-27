@@ -110,4 +110,4 @@ Sources and licences for every asset are in [CREDITS.md](CREDITS.md).
 
 ## Licence
 
-The game's own code (everything in `src/`, `tools/`, `index.html` and the built `game.js`) is under the [MIT licence](LICENSE). The textures, skies, models, sounds and music are other people's work under their own licences (almost all CC0, three.js under MIT), listed in [CREDITS.md](CREDITS.md); the MIT licence doesn't cover them.
+The game's own code (everything in `src/`, `tools/`, `index.html` and the built `game.js`) is under the [MIT licence](LICENSE). The textures, skies, models, sounds and music are other people's work under their own licences (almost all CC0; one wind recording is CC-BY 4.0 and three.js is MIT), listed in [CREDITS.md](CREDITS.md); the MIT licence doesn't cover them.
