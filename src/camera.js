@@ -106,7 +106,7 @@ export class CameraRig {
       cam.position.x += (Math.random() - 0.5) * s; cam.position.y += (Math.random() - 0.5) * s;
     }
     if (sf > 0.8 && this.mode !== 3 && !calm) cam.position.y += Math.sin(time * 37) * 0.012 * sf;
-    cam.fov += (fov - cam.fov) * Math.min(1, dt * 3);
+    fov += this.fovAdd || 0; cam.fov += (fov - cam.fov) * Math.min(1, dt * 3);
     cam.updateProjectionMatrix();
     this.first = false;
   }

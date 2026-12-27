@@ -23,12 +23,13 @@ h1, h3 { margin: 0; font-weight: 700; letter-spacing: 0.32em; text-transform: up
 #bar { display: block; height: 100%; width: 5%; background: linear-gradient(90deg, var(--cyan), var(--amber)); transition: width .2s; }
 #msg { opacity: .75; font-size: 14px; letter-spacing: .1em; }
 
-#menu { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; gap: 18px; padding: clamp(16px, 3vw, 36px); background: linear-gradient(180deg, rgba(12,10,24,0.42) 0%, rgba(12,10,24,0) 34%, rgba(12,10,24,0.05) 55%, rgba(12,10,24,0.6) 100%); overflow-y: auto; }
+#menu { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; gap: 14px; padding: clamp(16px, 3vw, 36px); background: linear-gradient(180deg, rgba(12,10,24,0.42) 0%, rgba(12,10,24,0) 34%, rgba(12,10,24,0.05) 55%, rgba(12,10,24,0.6) 100%); overflow-y: auto; }
 #menu header h1 { font-size: clamp(30px, 5.4vw, 70px); font-weight: 800; letter-spacing: 0.28em; line-height: 1; text-shadow: 0 2px 30px rgba(0,0,0,.6); }
 #menu header h1 span { color: var(--amber); margin-left: .3em; }
 #menu header p { margin: 10px 0 0; max-width: 640px; opacity: .85; font-size: 15px; text-shadow: 0 1px 8px #000; }
 #menu h3 { font-size: 11px; opacity: .7; margin-bottom: 8px; }
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin-top: auto; }
+.cards { display: flex; flex-shrink: 0; gap: 12px; margin-top: auto; overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: thin; }
+.cards .card { flex: 0 0 186px; scroll-snap-align: start; }
 .card { text-align: left; background: var(--glass); border: 1px solid var(--line); border-radius: 14px; padding: 8px 8px 12px; backdrop-filter: blur(8px); transition: transform .15s, border-color .15s; display: flex; flex-direction: column; gap: 3px; }
 .card:hover { transform: translateY(-3px); border-color: rgba(255,255,255,.4); }
 .card.on { border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber), 0 8px 30px rgba(255, 179, 71, .18); }
@@ -37,7 +38,7 @@ h1, h3 { margin: 0; font-weight: 700; letter-spacing: 0.32em; text-transform: up
 .card b { font-size: 15px; letter-spacing: .08em; }
 .card small { color: var(--amber); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
 .card em { font-style: normal; font-size: 12px; opacity: .72; line-height: 1.35; }
-.row { display: flex; flex-wrap: wrap; gap: 14px 26px; align-items: flex-end; background: var(--glass); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; backdrop-filter: blur(8px); }
+.row { flex-shrink: 0; display: flex; flex-wrap: wrap; gap: 14px 26px; align-items: flex-end; background: var(--glass); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; backdrop-filter: blur(8px); }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .seg button { background: transparent; border: 0; padding: 8px 12px; font-size: 13px; opacity: .75; }
 .seg button.on { background: rgba(255, 179, 71, .2); color: var(--amber); opacity: 1; }
@@ -54,12 +55,47 @@ h1, h3 { margin: 0; font-weight: 700; letter-spacing: 0.32em; text-transform: up
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
 #planetName { position: absolute; top: 18px; left: 22px; font-size: 12px; letter-spacing: .5em; opacity: .75; text-shadow: 0 1px 6px #000; }
 #fps { position: absolute; top: 18px; right: 22px; font-size: 11px; opacity: .35; }
-#speedo { --p: 0; position: absolute; right: 30px; bottom: 26px; text-align: right; text-shadow: 0 1px 10px rgba(0,0,0,.45); }
-#speedo::after { content: ""; display: block; height: 3px; width: 150px; margin-top: 8px; border-radius: 3px; background: linear-gradient(90deg, #fff calc(var(--p) * 100%), rgba(255,255,255,.28) 0); }
-#speedo b { font-size: 52px; font-weight: 250; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
-#speedo span { font-size: 11px; letter-spacing: .12em; opacity: .85; margin-left: 6px; }
-#dist { font-size: 12px; opacity: .85; margin-top: 2px; }
-#status { position: absolute; right: 30px; bottom: 122px; letter-spacing: .14em; font-size: 12px; text-shadow: 0 1px 8px rgba(0,0,0,.5); white-space: pre; }
+#speedo { position: absolute; right: 26px; bottom: 18px; width: 150px; height: 150px; text-shadow: 0 1px 10px rgba(0,0,0,.45); filter: drop-shadow(0 2px 10px rgba(0,0,0,.35)); }
+#speedo svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke-linecap: round; }
+#speedo .tr { stroke: rgba(255,255,255,.18); stroke-width: 5; } #speedo .sp { stroke: #fff; stroke-width: 5; transition: stroke-dasharray .12s; }
+#speedo .tr2 { stroke: rgba(255,179,71,.16); stroke-width: 3; } #speedo .bo { stroke: var(--amber); stroke-width: 3; }
+#speedo.boost .sp { stroke: var(--amber); } #speedo.low .bo { stroke: #ff6b4a; }
+#speedo .num { position: absolute; left: 0; right: 0; top: 44px; text-align: center; }
+#speedo b { display: block; font-size: 44px; font-weight: 250; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+#speedo span { font-size: 10px; letter-spacing: .2em; opacity: .8; }
+#dist { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; font-size: 11px; opacity: .75; letter-spacing: .06em; }
+#status { position: absolute; right: 30px; bottom: 176px; width: 140px; text-align: center; letter-spacing: .2em; font-size: 11px; color: var(--amber); text-shadow: 0 1px 8px rgba(0,0,0,.5); white-space: pre; }
+#compass { position: absolute; top: 14px; left: 50%; width: 360px; height: 30px; transform: translateX(-50%); overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent); mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent); }
+#compass::after { content: ""; position: absolute; left: 50%; top: 0; width: 2px; height: 8px; margin-left: -1px; background: var(--amber); border-radius: 1px; }
+#compass .tape { position: absolute; left: 180px; top: 0; height: 100%; will-change: transform; }
+#compass i { position: absolute; top: 10px; transform: translateX(-50%); font-style: normal; font-size: 11px; letter-spacing: .1em; opacity: .55; text-shadow: 0 1px 6px #000; }
+#compass i.c { font-size: 13px; font-weight: 600; opacity: .95; } #compass i.m { opacity: .7; }
+#compass i.t::before { content: ""; display: block; width: 1px; height: 6px; background: rgba(255,255,255,.5); margin-top: 3px; }
+#nextTown { position: absolute; top: 46px; left: 50%; transform: translateX(-50%); font-size: 12px; letter-spacing: .12em; opacity: .8; text-shadow: 0 1px 6px #000; white-space: nowrap; }
+#nextTown em { font-style: normal; color: var(--amber); margin-left: 6px; } #nextTown b { font-weight: 600; letter-spacing: .2em; }
+#arrive { position: fixed; left: 0; right: 0; top: 30%; z-index: 26; text-align: center; pointer-events: none; opacity: 0; text-shadow: 0 2px 24px rgba(0,0,0,.6); }
+#arrive.show { animation: arriveK 6s ease-in-out forwards; }
+@keyframes arriveK { 0% { opacity: 0; transform: translateY(14px); } 22%, 78% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-6px); } }
+#arrive small { display: block; color: var(--amber); font-size: 13px; letter-spacing: .5em; text-transform: uppercase; }
+#arrive b { display: block; font-size: clamp(40px, 8vw, 96px); font-weight: 800; letter-spacing: .3em; text-transform: uppercase; margin: 6px 0 10px; }
+#arrive em { font-style: normal; font-size: 15px; opacity: .85; }
+body.study #arrive, body.photo #hud { display: none; }
+#photoBar { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 27; display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 14px; background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(10px); font-size: 13px; }
+#photoBar button { background: rgba(255,255,255,.08); border: 1px solid var(--line); border-radius: 9px; padding: 7px 12px; }
+#photoBar .primary { background: var(--amber); color: #1a0e02; font-weight: 700; border: 0; } #photoBar small { opacity: .7; }
+.garage { display: grid; grid-template-columns: repeat(6, minmax(92px, 1fr)); gap: 5px; max-width: 700px; }
+@media (max-width: 900px) { .garage { grid-template-columns: repeat(4, minmax(88px, 1fr)); } }
+.garage button { text-align: left; background: rgba(0,0,0,.28); border: 1px solid var(--line); border-radius: 9px; padding: 5px 8px; display: grid; gap: 2px; font-size: 12.5px; }
+.garage button.on { border-color: var(--amber); background: rgba(255,179,71,.14); }
+.garage small { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; opacity: .6; }
+.garage .st { display: grid; grid-template-columns: 34px 1fr; align-items: center; gap: 5px; font-size: 9px; letter-spacing: .1em; opacity: .75; text-transform: uppercase; }
+.garage .st i { height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--amber) calc(var(--w) * 100%), rgba(255,255,255,.16) 0); }
+#journey .jstats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 6px; }
+#journey .jstats div { background: rgba(255,255,255,.06); border-radius: 10px; padding: 8px; text-align: center; } #journey .jstats b { display: block; font-size: 18px; font-weight: 500; } #journey .jstats span { font-size: 10px; opacity: .7; letter-spacing: .08em; }
+#journey .jr { display: grid; grid-template-columns: 110px 1fr 70px; gap: 10px; align-items: center; font-size: 12px; } #journey .jr.none { opacity: .45; }
+#journey .jr i { height: 4px; border-radius: 3px; background: linear-gradient(90deg, var(--cyan) calc(var(--w) * 100%), rgba(255,255,255,.12) 0); } #journey .jr em { font-style: normal; text-align: right; opacity: .8; }
+#journey { width: min(560px, 94vw); }
+.cards { scroll-snap-type: x proximity; }
 #hint { position: absolute; left: 22px; bottom: 22px; font-size: 12px; line-height: 1.8; opacity: 0; transition: opacity 1s; background: var(--glass); padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); }
 #hint.show { opacity: .9; }
 #hint kbd { background: rgba(255,255,255,.12); border-radius: 4px; padding: 1px 6px; font-family: inherit; font-size: 11px; }
@@ -82,7 +118,8 @@ h1, h3 { margin: 0; font-weight: 700; letter-spacing: 0.32em; text-transform: up
 #touch [data-t=gas] { right: 22px; bottom: 200px; } #touch [data-t=brake] { right: 112px; bottom: 120px; } #touch [data-t=boost] { right: 22px; bottom: 290px; width: 60px; height: 60px; font-size: 16px; }
 #touch .small { width: 48px !important; height: 48px !important; font-size: 15px !important; top: 14px; }
 #tPause { right: 18px; } #tCam { right: 74px; } #tAuto { right: 130px; }
-@media (max-height: 560px) { .card em { display: none; } .card .thumb { height: 44px; } }
+@media (max-height: 820px) { .card em { display: none; } .card .thumb { height: 78px; } #menu header p { font-size: 13px; } }
+@media (max-height: 560px) { .card .thumb { height: 44px; } }
 #dock { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 22; display: flex; gap: 4px; padding: 5px; border-radius: 14px; background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(10px); transition: opacity .8s; }
 #dock button { background: transparent; border: 0; border-radius: 10px; padding: 9px 14px; font-size: 13px; white-space: nowrap; opacity: .85; }
 #dock button:hover { background: rgba(255,255,255,.08); opacity: 1; } #dock button.on { background: rgba(255,179,71,.2); color: var(--amber); }
@@ -125,16 +162,16 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
 <div id="menu" class="hidden">
   <header>
     <h1>Speeder<span>Roads</span></h1>
-    <p>Drift through canyon deserts, fir forests, snowfields and rose-coloured flats while small towns and slow traffic roll by. No goals and no hurry. Just the lane, the music and the horizon.</p>
+    <p>Glide across eight worlds: canyon deserts, forest moons, ocean islands, misty swamps and a planet that is one endless city. Small towns and slow traffic roll by. No goals and no hurry. Just the lane, the music and the horizon.</p>
   </header>
   <div id="planets" class="cards"></div>
   <div class="row">
-    <div><h3>Speeder</h3><div id="vehicles" class="seg"></div><div id="paints" class="swatches"></div></div>
+    <div><h3>Garage</h3><div id="vehicles" class="garage"></div><div id="paints" class="swatches"></div></div>
     <div><h3>Lane</h3><div id="curves" class="seg"></div></div>
     <div><h3>Graphics</h3><div id="quality" class="seg"></div></div>
     <div><h3>Seed</h3><div class="seed"><input id="seed" aria-label="World seed"><button id="dice" title="Random seed">&#127922;</button></div></div>
   </div>
-  <div class="starts"><button id="go" class="go">RIDE</button><button id="goStudy" class="go alt">STUDY</button><small>Study drives itself, slowly, with nature sounds and soft music. The controls fade away so you can work.</small></div>
+  <div class="starts"><button id="go" class="go">RIDE</button><button id="goStudy" class="go alt">STUDY</button><button id="goJourney" class="go alt">JOURNEY</button><small>Study drives itself, slowly, with nature sounds and soft music. The controls fade away so you can work.</small></div>
   <footer>W/&uarr; go &middot; S/&darr; brake &middot; A D steer &middot; Shift boost &middot; Space hop &middot; T cruise &middot; C camera &middot; Q/E sky &middot; M next song &middot; J hyperspace &middot; Esc menu &middot; gamepad &amp; touch supported</footer>
 </div>
 
@@ -142,14 +179,16 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
   <div id="planetName"></div>
   <div id="fps"></div>
   <div id="status"></div>
-  <div id="speedo"><b id="spd">0</b><span>KM/H</span><div id="dist">0.0 km</div></div>
+  <div id="compass"></div><div id="nextTown"></div>
+  <div id="speedo"></div>
   <div id="hint">
     <kbd>W</kbd> go &nbsp; <kbd>S</kbd> brake &nbsp; <kbd>A</kbd><kbd>D</kbd> steer &nbsp; <kbd>Shift</kbd> boost &nbsp; <kbd>Space</kbd> hop<br>
     <kbd>T</kbd> cruise control &nbsp; <kbd>C</kbd> camera &nbsp; drag mouse to look around<br>
-    <kbd>Q</kbd><kbd>E</kbd> dawn / day / sunset / night &nbsp; <kbd>M</kbd> next song &nbsp; <kbd>J</kbd> hyperspace &nbsp; <kbd>B</kbd> study mode &nbsp; <kbd>O</kbd> rain &nbsp; <kbd>H</kbd> hide HUD
+    <kbd>Q</kbd><kbd>E</kbd> dawn / day / sunset / night &nbsp; <kbd>M</kbd> next song &nbsp; <kbd>J</kbd> hyperspace &nbsp; <kbd>B</kbd> study mode &nbsp; <kbd>O</kbd> rain &nbsp; <kbd>P</kbd> photo mode &nbsp; brake + steer to slide
   </div>
 </div>
-<div id="toast"></div>
+<div id="toast"></div><div id="arrive"></div>
+<div id="photoBar" class="hidden"><button id="phSave" class="primary">Save photo</button><span id="phFilter" class="seg"></span><button id="phExit">Done</button><small>Drag to orbit · scroll to zoom · Q/E sky</small></div>
 <div id="dimmer"></div><div id="fade"></div>
 <div id="popped" class="hidden">Your ride is in the little window.<br>Close it to bring it back here.</div>
 <div id="clock" class="hidden"><b id="clockT">25:00</b><span id="clockL">Focus</span></div><div id="note" role="status"></div>
@@ -164,17 +203,22 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
     <label>Traffic <input id="traf" type="range" min="0" max="1.5" step="0.1"></label>
     <label>Dust &amp; haze <input id="wx" type="range" min="0" max="1" step="0.05"></label>
     <label>Cruise speed <input id="cruise" type="range" min="0.3" max="1" step="0.05"></label>
+    <label>Field of view <input id="fovr" type="range" min="-10" max="20" step="1"></label>
+    <label>Units <span id="unitBtns" class="seg"></span></label>
+    <label>Sun flare <span id="flareBtns" class="seg"></span></label>
     <div class="btns">
       <button id="resume" class="primary">Resume</button>
       <button id="camBtn">Camera</button>
-      <button id="photoBtn">Photo</button>
+      <button id="photoBtn">Photo mode</button><button id="journeyBtn">Journey</button>
       <button id="nextTrack">Next song</button>
       <button id="copylink">Copy road link</button>
       <button id="tomenu">Planets &amp; garage</button>
     </div>
-    <div class="keys">T cruise &middot; C camera &middot; Q/E sky &middot; N night &middot; J hyperspace &middot; B study mode &middot; O rain &middot; R back to lane &middot; L cruise lane &middot; M next song &middot; F fullscreen &middot; H hide HUD &middot; P photo</div>
+    <div class="keys">T cruise &middot; C camera &middot; Q/E sky &middot; N night &middot; J hyperspace &middot; B study mode &middot; O rain &middot; R back to lane &middot; L cruise lane &middot; M next song &middot; F fullscreen &middot; H hide HUD &middot; P photo mode</div>
   </div>
 </div>
+
+<div id="journeyWrap" class="hidden" style="position:fixed;inset:0;z-index:28;display:grid;place-content:center;background:rgba(2,4,12,.45)"><div id="journey" class="pop" style="position:static;transform:none;left:auto;bottom:auto"><h3>Journey log</h3><div id="journeyBody"></div><div class="btns"><button id="journeyClose" class="primary">Close</button></div></div></div>
 
 <div id="touch" class="hidden">
   <button data-t="left">&#9664;</button><button data-t="right">&#9654;</button>

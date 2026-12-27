@@ -20,6 +20,8 @@ import { loadActors } from './actors.js';
 import { Life } from './life.js';
 import { Grass } from './grass.js';
 import { Flare } from './flare.js';
+import { Hud } from './hud.js';
+import { rating } from './vehicle.js';
 
 const QUALITY = {
   low: { rain: 2400, pr: 1.0, view: 950, lod0: 190, lod1: 430, lod2: 760, props: 420, detail: 140, density: 0.6, segs: [64, 32, 16, 8], post: false, shadows: false, weather: 900, life: 0.4, grass: 0, shadowMap: 0, shadowSize: 0, budget: 4, cars: 5, ships: 2 },
@@ -37,7 +39,7 @@ const store = {
 const weakDevice = (navigator.deviceMemory || 8) <= 4 && (navigator.hardwareConcurrency || 8) <= 4;
 const S = Object.assign({ planet: 'tashari', vehicle: 'ship_executioner', paint: 'ember', curve: 'flowing', quality: 'auto', seed: String(Math.floor(Math.random() * 99999)),
   sky: 'day', cycle: true, weather: 0.25, cruise: 0.6, traffic: 1, tour: false, station: 'galactic', noiseType: 'brown', gaps: true, rain: 'auto', plan: '25/5', studySpeed: 0.25, studyCam: 4,
-  calm: matchMedia('(prefers-reduced-motion: reduce)').matches, dim: 0, saver: false }, store.load());
+  calm: matchMedia('(prefers-reduced-motion: reduce)').matches, dim: 0, saver: false, units: 'kmh', fovAdd: 0, flare: true }, store.load());
 S.mix = Object.assign({}, MIX_DEFAULT, S.mix); if (!STATIONS[S.station]) S.station = 'lofi';
 delete S._autoQ;
 S._autoQ = weakDevice ? 'low' : 'medium';
@@ -50,6 +52,7 @@ for (const part of location.hash.slice(1).split('&')) {
 }
 if (S.planet !== 'tour' && !PLANETS.find((p) => p.id === S.planet)) S.planet = 'tashari';
 if (!PRESETS.includes(S.sky)) S.sky = 'day';
+const hud = new Hud(S, () => store.save(S));
 const qualityPreset = () => QUALITY[S.quality === 'auto' ? S._autoQ : S.quality];
 
 // ---------- renderer ----------
@@ -174,7 +177,7 @@ async function jumpTo(planet) {
   const spd = Math.min(vehicle.speed, vehicle.spec.vmax);
   await hyperspace($('hyper'), async () => { await buildWorld(planet, 0, prev === 'ride' ? Math.max(spd, 25) : 0); });
   state = prev === 'jump' ? 'ride' : prev; if (ui) ui.buildAll();
-  toast(`<b>${planet.name}</b> — ${planet.kind}`, 3500);
+  hud.arrive(planet);
 }
 
 // ---------- menu ----------
@@ -193,7 +196,14 @@ function buildMenu() {
     };
     pc.appendChild(b);
   }
-  seg('vehicles', Object.keys(VEHICLES).map((k) => [k, VEHICLES[k].name]), S.vehicle, (v) => { S.vehicle = v; vehicle.setType(v, S.paint); });
+  const gv = $('vehicles'); gv.innerHTML = '';
+  for (const k of Object.keys(VEHICLES)) {
+    const V = VEHICLES[k], r = rating(V), b = document.createElement('button');
+    b.className = k === S.vehicle ? 'on' : '';
+    b.innerHTML = `<b>${V.name}</b><small>${V.kind === 'bike' ? 'Speeder bike' : 'Skiff'}</small>` + [['Speed', r.speed], ['Boost', r.boost], ['Grip', r.handling]].map(([n, w]) => `<span class="st">${n}<i style="--w:${w.toFixed(2)}"></i></span>`).join('');
+    b.onclick = () => { S.vehicle = k; store.save(S); vehicle.setType(k, S.paint); buildMenu(); };
+    gv.appendChild(b);
+  }
   const sw = $('paints'); sw.innerHTML = '';
   for (const p of PAINTS) {
     const b = document.createElement('button');
@@ -233,6 +243,7 @@ function startRide() {
   $('menu').classList.add('hidden'); $('pause').classList.add('hidden');
   $('hud').classList.toggle('hidden', hudHidden);
   if (state === 'menu') { rig.mode = study ? S.studyCam : 0; rig.first = true; autopilot.on = study; }
+  if (state === 'menu' && !study) hud.arrive(currentPlanet);
   state = 'ride'; applyCalm();
   if (!study) $('hint').classList.add('show');
   setTimeout(() => $('hint').classList.remove('show'), 9000);
@@ -308,6 +319,8 @@ input.on('rain', () => { const o = ['off', 'auto', 'light', 'steady', 'heavy']; 
 // ---------- pause panel ----------
 function setSky(p, slow) { S.sky = p; store.save(S); cycleT = 0; env.setPreset(p, false, slow ? 100 : 6); if (ui) ui._scene(); buildPause(); toast(PRESET_LABEL[p]); }
 function buildPause() {
+  seg('unitBtns', [['kmh', 'km/h'], ['mph', 'mph']], S.units, (v) => { S.units = v; });
+  seg('flareBtns', [['on', 'On'], ['off', 'Off']], S.flare === false ? 'off' : 'on', (v) => { S.flare = v === 'on'; });
   seg('skyBtns', PRESETS.map((p) => [p, PRESET_LABEL[p]]), S.sky, (v) => setSky(v));
   seg('stationBtns', Object.entries(STATIONS).map(([k, v]) => [k, v.name]), S.station, (v) => { S.station = v; store.save(S); audio.setStation(v); if (ui) ui._sounds && ui._sounds(); buildPause(); });
 }
@@ -318,6 +331,8 @@ function bindRange(id, key, fn) {
 bindRange('wx', 'weather', (v) => { env.weather = v * 0.5; if (weather) weather.intensity = v; });
 bindRange('traf', 'traffic', (v) => { if (traffic) { const q = qualityPreset(); traffic.density = q.cars * v; traffic.shipCount = Math.round(q.ships * Math.max(0.4, v)); } if (fleet) fleet.on = v > 0; });
 bindRange('cruise', 'cruise', (v) => { autopilot.speed = v; });
+bindRange('fovr', 'fovAdd', (v) => { rig.fovAdd = v; });
+rig.fovAdd = S.fovAdd || 0;
 $('resume').onclick = () => startRide();
 $('tomenu').onclick = () => { if (study) { state = 'ride'; toggleStudy(); } state = 'menu'; document.body.classList.add('menuing'); $('pause').classList.add('hidden'); $('hud').classList.add('hidden'); $('menu').classList.remove('hidden'); rig.mode = CAM.drift; rig.first = true; autopilot.on = true; buildMenu(); };
 $('copylink').onclick = () => {
@@ -325,27 +340,56 @@ $('copylink').onclick = () => {
   (navigator.clipboard ? navigator.clipboard.writeText(location.href) : Promise.reject()).then(() => toast('Link copied — share this exact road'), () => toast('Seed: ' + S.seed));
 };
 $('camBtn').onclick = () => { rig.next(); toast(CAM_NAMES[rig.mode] + ' camera'); };
-$('photoBtn').onclick = () => photo();
+$('photoBtn').onclick = () => photoMode(true);
 $('nextTrack').onclick = () => audio.nextTrack();
 
 function pause() {
   if (state === 'ride') { state = 'pause'; $('pause').classList.remove('hidden'); buildPause(); }
   else if (state === 'pause') startRide();
 }
+const FILTERS = { none: ['None', 'none'], warm: ['Warm', 'sepia(0.25) saturate(1.25) contrast(1.05)'], cool: ['Cool', 'hue-rotate(-12deg) saturate(1.1) brightness(1.03)'], film: ['Film', 'contrast(1.15) saturate(0.85) sepia(0.12)'], mono: ['Mono', 'grayscale(1) contrast(1.12)'] };
+let phFilter = 'none';
 function photo() {
   drawFrame();
+  let src = canvas;
+  if (phFilter !== 'none') { const c2 = document.createElement('canvas'); c2.width = canvas.width; c2.height = canvas.height; const g = c2.getContext('2d'); g.filter = FILTERS[phFilter][1]; g.drawImage(canvas, 0, 0); src = c2; }
   const a = document.createElement('a');
   a.download = `speeder-roads-${currentPlanet.id}-${Date.now()}.png`;
-  a.href = canvas.toDataURL('image/png');
+  a.href = src.toDataURL('image/png');
   a.click();
   toast('Photo saved');
 }
+// photo mode: the ride holds still and the camera orbits the speeder freely
+const ph = { yaw: 0, pitch: 0.25, dist: 12, prev: 'ride' };
+function photoMode(on) {
+  if (on === (state === 'photo')) return;
+  if (on) { if (state !== 'ride' && state !== 'pause') return; ph.prev = 'ride'; state = 'photo'; ph.yaw = vehicle.yaw + Math.PI + 0.6; ph.pitch = 0.22; ph.dist = 11; $('pause').classList.add('hidden'); }
+  else { state = ph.prev; rig.first = true; canvas.style.filter = ''; }
+  document.body.classList.toggle('photo', on); $('photoBar').classList.toggle('hidden', !on);
+}
+function photoCam() {
+  const c = camera, p = vehicle.pos, cp = Math.cos(ph.pitch);
+  c.position.set(p.x + Math.sin(ph.yaw) * cp * ph.dist, p.y + 1 + Math.sin(ph.pitch) * ph.dist, p.z - Math.cos(ph.yaw) * cp * ph.dist);
+  const g = world.groundAt(c.position.x, c.position.z) + 0.6; if (c.position.y < g) c.position.y = g;
+  c.lookAt(p.x, p.y + 0.8, p.z); c.fov = 50; c.updateProjectionMatrix();
+}
+addEventListener('wheel', (e) => { if (state === 'photo') ph.dist = Math.max(4, Math.min(60, ph.dist * (e.deltaY > 0 ? 1.1 : 0.9))); }, { passive: true });
+$('phSave').onclick = () => photo();
+$('phExit').onclick = () => photoMode(false);
+function buildPhotoBar() { seg('phFilter', Object.entries(FILTERS).map(([k, v]) => [k, v[0]]), phFilter, (v) => { phFilter = v; canvas.style.filter = v === 'none' ? '' : FILTERS[v][1]; buildPhotoBar(); }); }
+buildPhotoBar();
+// journey log
+function openJourney() { $('journeyBody').innerHTML = hud.journeyHTML(PLANETS); $('journeyWrap').classList.remove('hidden'); }
+$('journeyClose').onclick = () => $('journeyWrap').classList.add('hidden');
+$('goJourney').onclick = () => openJourney();
+$('journeyBtn').onclick = () => openJourney();
 const cycleSky = (d) => setSky(PRESETS[(PRESETS.indexOf(S.sky) + d + PRESETS.length) % PRESETS.length]);
-input.on('pause', pause);
+input.on('pause', () => { if (state === 'photo') photoMode(false); else pause(); });
 input.on('camera', () => { if (state !== 'ride') return; rig.next(); toast(CAM_NAMES[rig.mode] + ' camera'); });
 input.on('autopilot', () => { if (state !== 'ride') return; if (study) return; autopilot.on = !autopilot.on; toast(autopilot.on ? 'Cruise on — sit back (steer or brake to take over)' : 'Cruise off'); });
 input.on('hud', () => { hudHidden = !hudHidden; $('hud').classList.toggle('hidden', hudHidden || state !== 'ride'); });
-input.on('photo', () => photo());
+input.on('photo', () => photoMode(state !== 'photo'));
+input.on('shoot', () => { if (state === 'photo') photo(); });
 input.on('fullscreen', () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); else document.exitFullscreen(); });
 input.on('music', () => audio.nextTrack());
 input.on('timeBack', () => cycleSky(-1));
@@ -378,7 +422,7 @@ let idleDrive = 0;
 function step(dt, draw) {
   simTime += dt;
   input.poll();
-  if (input.dragDX || input.dragDY) { rig.drag(input.dragDX, input.dragDY); input.dragDX = input.dragDY = 0; }
+  if (input.dragDX || input.dragDY) { if (state === 'photo') { ph.yaw -= input.dragDX * 0.006; ph.pitch = Math.max(-0.2, Math.min(1.3, ph.pitch + input.dragDY * 0.004)); } else rig.drag(input.dragDX, input.dragDY); input.dragDX = input.dragDY = 0; }
   const live = state === 'ride' || state === 'menu' || state === 'jump';
   if (state === 'ride' && autopilot.on && (Math.abs(input.steer) > 0.3 || input.brake > 0)) { autopilot.on = false; toast('Cruise off'); }
   if (study && state === 'ride') { idleDrive = input.anyDrive ? 0 : idleDrive + dt; if (!autopilot.on && idleDrive > 4) autopilot.on = true; } // you can steer; it takes over again when you let go
@@ -396,7 +440,7 @@ function step(dt, draw) {
   }
   if (S.cycle && state === 'ride') { cycleT += dt; if (cycleT > 720) { setSky(PRESETS[(PRESETS.indexOf(S.sky) + 1) % PRESETS.length], true); } }
   vehicle.syncVisual(simTime, env.day, world, dt);
-  rig.update(dt, vehicle, world, input, simTime);
+  if (state === 'photo') photoCam(dt); else rig.update(dt, vehicle, world, input, simTime);
   const q = qualityPreset();
   world.update(vehicle.pos.x, vehicle.pos.z, vehicle.roadIdx, state === 'jump' ? 12 : q.budget, camera.position.x, camera.position.z);
   if (live) { world.animate(dt, simTime); life.update(dt, vehicle, camera, env.day, env.horizon); }
@@ -410,12 +454,7 @@ function step(dt, draw) {
   speedLines.update(dt, rig.calm ? 0 : vehicle.speed / vehicle.spec.vmax, vehicle.boosting && !rig.calm);
   Object.assign(audio.scene, { speed: vehicle.speed / vehicle.spec.vmax, throttle: vehicle.throttleVis, boost: vehicle.boosting, active: state === 'ride' || state === 'jump' }); audio.engine();
   if (S.tour && state === 'ride' && vehicle.odometer - arrivalOdo > 15000) jumpTo(PLANETS[(PLANETS.indexOf(currentPlanet) + 1) % PLANETS.length]);
-  if (state === 'ride' && !hudHidden) {
-    $('spd').textContent = Math.round(vehicle.speed * 3.6);
-    $('dist').textContent = (vehicle.odometer / 1000).toFixed(1) + ' km';
-    $('status').textContent = (autopilot.on ? 'CRUISE  ' : '') + (vehicle.boosting ? 'BOOST' : '');
-    $('speedo').style.setProperty('--p', Math.min(1, vehicle.speed / vehicle.spec.boost).toFixed(3));
-  }
+  if (state === 'ride') { hud.record(dt, vehicle, currentPlanet); if (!hudHidden) hud.update(dt, vehicle, world, autopilot, currentPlanet); }
   LOOK.uHeadDir.value.set(Math.sin(vehicle.yaw), -0.1, -Math.cos(vehicle.yaw)).normalize();
   LOOK.uHeadPos.value.copy(vehicle.pos).addScaledVector(LOOK.uHeadDir.value, 2); LOOK.uHeadPos.value.y += 0.6;
   if (draw) drawFrame();
